@@ -31,7 +31,7 @@ for book in search("Lovecraft", max_per_source=5, timeout=30):
 
 | Source | Site | Catalogue | Native search |
 |---|---|---|---|
-| `Librivox` | librivox.org | ~18 000 books | REST API (title, author, narrator, tag) |
+| `Librivox` | librivox.org | ~18 000 books | REST API (title start, author) |
 | `LoyalBooks` | loyalbooks.com | ~3 500 books | sitemap + genre pages |
 | `GoldenAudioBooks` | goldenaudiobook.co | ~6 500 books | linear scan |
 | `StephenKingAudioBooks` | stephenkingaudiobooks.com | ~113 books | native site search |
