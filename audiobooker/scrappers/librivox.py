@@ -1,3 +1,4 @@
+import re
 from typing import Iterable
 
 import feedparser
@@ -14,6 +15,7 @@ from audiobooker.utils import normalize_name
 
 _API = "https://librivox.org/api/feed/audiobooks"
 _NOTHING_FOUND = {"error": "Audiobooks could not be found"}
+_ARTICLE = re.compile(r"^(?:the|a|an)\s+(?=\S)", re.IGNORECASE)
 
 
 def _parse_playtime(playtime: str) -> int:
@@ -170,6 +172,22 @@ class Librivox(AudioBookSource):
             yield self._tag(_build_book(k, session=self.session))
 
     def search_by_title(self, query) -> Iterable[AudioBook]:
-        # Librivox's title= param returns 404; use the generic search= param
-        for k in _api_get({"search": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """Books with this title, then books whose title starts with it.
+
+        The API ignores ``search=``. ``title=X`` matches a whole title and
+        ``title=^X`` the start of one. LibriVox titles carry no leading
+        English article, so it is dropped; the query as written is tried when
+        that finds nothing.
+        """
+        query = query.strip().replace("\u2019", "'")
+        if not query:
+            return
+        seen = set()
+        for title in dict.fromkeys([_ARTICLE.sub("", query), query]):
+            for pattern in (title, "^" + title):
+                for k in _api_get({"title": pattern}, session=self.session).get("books", []):
+                    if k["id"] not in seen:
+                        seen.add(k["id"])
+                        yield self._tag(_build_book(k, session=self.session))
+            if seen:
+                return

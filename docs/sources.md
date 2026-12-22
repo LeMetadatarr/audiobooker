@@ -37,6 +37,15 @@ from audiobooker.scrappers.librivox import Librivox
 `search_by_narrator` and genre-based `search_by_tag` use API parameters.
 `iterate_all()` pages through the full catalogue via the REST API.
 
+### Title search
+
+`search_by_title` returns the books with exactly this title first, then the
+books whose title starts with it. It does not find words in the middle of a
+title: `Prejudice` does not find `Pride and Prejudice`. To find such a book, use
+`search_by_author`, or build a `BookIndex` and search it. LibriVox titles carry
+no leading English article, so `The Count of Monte Cristo` is searched as
+`Count of Monte Cristo`. A search gives at most 50 books for each request.
+
 ### Errors
 
 A request that fails raises `audiobooker.exceptions.ScrappingError`, with the

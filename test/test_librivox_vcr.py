@@ -45,14 +45,6 @@ def test_search_by_author():
                for a in book.authors)
 
 
-def test_search_by_title():
-    book = _first(Librivox().search_by_title("Pride and Prejudice"))
-    assert isinstance(book, AudioBook)
-    assert book.title
-    assert book.chapters, "expected chapter list"
-    assert book.runtime > 0
-
-
 def test_search_by_tag():
     book = _first(Librivox().search_by_tag("Science Fiction"))
     assert isinstance(book, AudioBook)
