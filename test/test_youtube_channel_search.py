@@ -102,13 +102,6 @@ def test_the_books_are_those_of_the_listing():
     assert [a.last_name for a in books[0].authors] == ["Lovecraft"]
 
 
-def test_a_failed_search_raises_after_one_retry():
-    site = Site(NO_MATCH, fail=True)
-    with pytest.raises(ScrappingError):
-        _run(site, "search", "dagon")
-    assert len(site.asked) == 2
-
-
 SEARCH = "https://www.youtube.com/@HorrorBabble/search?query=lovecraft"
 
 
@@ -138,16 +131,34 @@ def test_the_rest_of_the_listing_follows_the_search_hits_without_repeats(method)
     assert site.asked[0] == SEARCH
 
 
-def test_a_failed_search_of_a_configured_tag_raises_before_the_listing():
-    site = Site(NO_MATCH, fail=True)
-    with pytest.raises(ScrappingError):
-        _first(site, 10)
-    assert site.asked == [SEARCH, SEARCH]
-
-
 @pytest.mark.parametrize("method", ["search", "search_by_tag"])
 def test_a_repeat_in_the_search_results_or_the_listing_comes_once(method):
     pages = [[_result("s", "Dagon"), _more("1")], [_result("s", "Dagon")]]
     site = Site(*pages, listing=[_result("a", "Poems"), _result("s", "Dagon")],
                 listing_more=[_result("a", "Poems"), _result("b", "Letters")])
     assert _ids(_first(site, None, method)) == ["s", "a", "b"]
+
+
+UNKNOWN = [{"itemSectionRenderer": {"contents": [{"newThingRenderer": {}}]}}]
+
+
+@pytest.mark.parametrize("pages", [[UNKNOWN], [[_result("s", "Dagon"), _more("1")], UNKNOWN]],
+                         ids=["first page", "later page"])
+def test_a_search_page_that_cannot_be_read_gives_the_listing(pages, caplog):
+    site = Site(*pages, listing=[_result("s", "Dagon"), _result("t", "Dagon Again"), _result("a", "Poems")])
+    assert _ids(_run(site, "search", "dagon")) == ["s", "t"]
+    assert "Channel search failed" in caplog.text
+
+
+def test_a_search_without_a_match_does_not_read_the_listing(caplog):
+    site = Site(NO_MATCH, listing=[_result("s", "Dagon")])
+    assert _run(site, "search", "dagon") == []
+    assert len(site.asked) == 1 and not caplog.text
+
+
+@pytest.mark.parametrize("query", ["dagon", "lovecraft"], ids=["plain", "configured tag"])
+def test_a_search_and_a_listing_that_both_fail_raise(query):
+    site = Site(NO_MATCH, fail=True)
+    with pytest.raises(ScrappingError):
+        _run(site, "search", query)
+    assert any("search?" in url for url in site.asked) and any("search?" not in url for url in site.asked)

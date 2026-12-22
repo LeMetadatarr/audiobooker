@@ -201,4 +201,5 @@ for a query that matches no configured value, `search` gives the title matches a
 the tag matches.
 
 A listing or search that fails before its first video is asked again once, after
-two seconds. A second failure raises `ScrappingError`.
+two seconds. When the channel search fails, a warning is logged and the search
+reads the listing, each book once. A listing that fails raises `ScrappingError`.

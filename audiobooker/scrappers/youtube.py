@@ -2,10 +2,10 @@
 
 Usage requires `pip install audiobooker[youtube]` or `pip install tutubo`.
 """
+import logging
 import re
 import time
 from dataclasses import dataclass, field
-from itertools import chain
 from typing import List, Optional
 
 from audiobooker.base import AudioBook, BookAuthor
@@ -18,6 +18,9 @@ try:
     _TUTUBO_AVAILABLE = True
 except ImportError:
     _TUTUBO_AVAILABLE = False
+
+
+LOG = logging.getLogger(__name__)
 
 
 def _require_tutubo():
@@ -392,16 +395,23 @@ class YoutubeChannelSource(_YtSourceMixin):
     def _hits(self, query, match, configured=()):
         """The hits of the search of the channel. A query that matches a
         configured value can match any book, so the rest of the listing
-        follows."""
-        books = self._search_hits(query, match)
-        if self._search_first(query, configured):
-            books = chain(books, super()._hits(query, match))
+        follows. The listing also answers when the search fails."""
         found = set()
-        for book in books:
+        for book in self._candidates(query, match, configured):
             key = _book_key(book)
             if key not in found:
                 found.add(key)
                 yield book
+
+    def _candidates(self, query, match, configured):
+        listing = self._search_first(query, configured)
+        try:
+            yield from self._search_hits(query, match)
+        except ScrappingError as exc:
+            LOG.warning("Channel search failed, reading the listing: %s", exc)
+            listing = True
+        if listing:
+            yield from super()._hits(query, match)
 
     def _search_hits(self, query, match):
         misses = 0
