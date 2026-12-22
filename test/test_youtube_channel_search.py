@@ -32,11 +32,18 @@ class _Resp:
         pass
 
 
+def _grid(results):
+    """Search results in the shape of the videos tab."""
+    return [{"richItemRenderer": {"content": {"videoRenderer": r["itemSectionRenderer"]["contents"][0][
+        "videoRenderer"]}}} for r in results]
+
+
 class Site:
     """One channel: ``pages`` are the pages of its search results."""
 
-    def __init__(self, *pages, fail=False, listing=()):
+    def __init__(self, *pages, fail=False, listing=(), listing_more=()):
         self.pages, self.fail, self.listing, self.asked = pages, fail, listing, []
+        self.listing_more = listing_more
 
     def get(self, url, **kwargs):
         self.asked.append(url)
@@ -45,16 +52,17 @@ class Site:
         if "/search?" in url:
             tab = {"expandableTabRenderer": {"content": {"sectionListRenderer": {"contents": self.pages[0]}}}}
         else:  # the videos tab, and the channel page that tutubo reads for the keywords
+            more = [_more("listing")] if self.listing_more else []
             tab = {"tabRenderer": {"endpoint": {"commandMetadata": {"webCommandMetadata": {
-                "url": "/@HorrorBabble/videos"}}}, "content": {"richGridRenderer": {"contents": [
-                    {"richItemRenderer": {"content": {"videoRenderer": r["itemSectionRenderer"]["contents"][0][
-                        "videoRenderer"]}}} for r in self.listing]}}}}
+                "url": "/@HorrorBabble/videos"}}}, "content": {"richGridRenderer": {
+                    "contents": _grid(self.listing) + more}}}}
         data = {"contents": {"twoColumnBrowseResultsRenderer": {"tabs": [tab]}}}
         return _Resp(f"<script>var ytInitialData = {json.dumps(data)};</script>"
                      '<script>ytcfg.set({"INNERTUBE_API_KEY": "K"});</script>')
 
     def post(self, url, json=None, **kwargs):
-        page = self.pages[int(json["continuation"])]
+        token = json["continuation"]
+        page = _grid(self.listing_more) if token == "listing" else self.pages[int(token)]
         self.asked.append(json["continuation"])
         return _Resp(__import__("json").dumps({"onResponseReceivedActions": [
             {"appendContinuationItemsAction": {"continuationItems": page}}]}))
@@ -135,3 +143,11 @@ def test_a_failed_search_of_a_configured_tag_raises_before_the_listing():
     with pytest.raises(ScrappingError):
         _first(site, 10)
     assert site.asked == [SEARCH, SEARCH]
+
+
+@pytest.mark.parametrize("method", ["search", "search_by_tag"])
+def test_a_repeat_in_the_search_results_or_the_listing_comes_once(method):
+    pages = [[_result("s", "Dagon"), _more("1")], [_result("s", "Dagon")]]
+    site = Site(*pages, listing=[_result("a", "Poems"), _result("s", "Dagon")],
+                listing_more=[_result("a", "Poems"), _result("b", "Letters")])
+    assert _ids(_first(site, None, method)) == ["s", "a", "b"]

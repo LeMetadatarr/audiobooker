@@ -5,11 +5,12 @@ Usage requires `pip install audiobooker[youtube]` or `pip install tutubo`.
 import re
 import time
 from dataclasses import dataclass, field
+from itertools import chain
 from typing import List, Optional
 
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers import AudioBookSource, _book_key
 from audiobooker.utils import fuzzy_match
 
 try:
@@ -306,7 +307,7 @@ class _YtSourceMixin(AudioBookSource):
         reading of the listing."""
         if not query.strip():
             return
-        by_author, by_tag = [], []
+        seen, by_author, by_tag = set(), [], []
 
         def match(book):
             return (fuzzy_match(query, book.title) or self._matches_author(query, book)
@@ -315,9 +316,13 @@ class _YtSourceMixin(AudioBookSource):
         configured = self._names(self.authors) + self.tags
         hits = self._hits(query, match, configured)
         if self._search_first(query, configured):
-            yield from hits
+            yield from hits  # a channel gives each book once
             return
         for b in hits:
+            key = _book_key(b)
+            if key in seen:  # a listing can repeat a video on a later page
+                continue
+            seen.add(key)
             if fuzzy_match(query, b.title):
                 yield b
             elif self._matches_author(query, b):
@@ -388,14 +393,15 @@ class YoutubeChannelSource(_YtSourceMixin):
         """The hits of the search of the channel. A query that matches a
         configured value can match any book, so the rest of the listing
         follows."""
-        found = set()
-        for book in self._search_hits(query, match):
-            found.add(book.streams[0])
-            yield book
+        books = self._search_hits(query, match)
         if self._search_first(query, configured):
-            for book in super()._hits(query, match):
-                if book.streams[0] not in found:
-                    yield book
+            books = chain(books, super()._hits(query, match))
+        found = set()
+        for book in books:
+            key = _book_key(book)
+            if key not in found:
+                found.add(key)
+                yield book
 
     def _search_hits(self, query, match):
         misses = 0
