@@ -85,9 +85,10 @@ from audiobooker.scrappers.loyalbooks import LoyalBooks
 - **Streams:** MP3 URLs from RSS feed per book
 
 `search`, `search_by_title` and `search_by_author` read the sitemap, match its
-page addresses and titles by words, and read the feeds of the hits only. When no
-book has all the words, they read the feeds of the five nearest books and keep
-those whose feed title or author has each word of the query.
+page addresses and titles by words, and read the feeds of the hits only, four at
+a time. When no book has all the words, they read the feeds of the books whose
+address is a short form of the query, and keep those whose feed title or author
+has each word of the query.
 
 `search_by_tag` reads the genre pages that match the tag. `iterate_popular()`
 scrapes the front page and gives each book once.
@@ -164,12 +165,14 @@ results only. Later results pages are read when the caller asks for more books.
 
 The site gets the words of the query without signs, because signs make its
 search find nothing. When no post title matches, it gets the two longest words,
-and then the longest one. The names of the authors of the source are not among
+and then each of them alone. The names of the authors of the source are not among
 those words.
 
 `search` and `search_by_title` read a book page only when the post title and the
 authors of the source have each word of the query. A word of four or more
-letters also matches the start of a longer word. So a misspelled query finds
+letters also matches the start of a longer word. Case, accents and apostrophes
+do not count, `&` is `and`, and initials are equal with or without dots and
+spaces. So a misspelled query finds
 nothing, and `search` does not match tags. `search_by_tag` and
 `search_by_narrator` read the whole catalogue.
 

@@ -1,5 +1,7 @@
 import html
 import re
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote
 
 import feedparser
@@ -13,6 +15,7 @@ from audiobooker.utils import normalize_name, fuzzy_match
 _BASE = "https://www.loyalbooks.com"
 _SITEMAP = _BASE + "/sitemap.xml"
 _SMALL_WORDS = {"a", "an", "and", "by", "of", "the"}
+_PARALLEL = 4  # feeds read at a time: quick, and light for the site
 
 # the genre pages the front page links to
 _GENRE_PATHS = [
@@ -33,22 +36,29 @@ def calc_runtime(rss_data):
     return 0
 
 
-def _share(query: str, address: str, title: str) -> float:
-    """The part of the words of *query* that the address or the title of a book
-    has, from 0 to 1. Articles and ``by`` do not count: an address drops them."""
-    wanted = [w for w in _words(query) if w not in _SMALL_WORDS] or _words(query)
-    if not wanted:
-        return 0
+def _wanted(query: str) -> set:
+    """The words of *query* that an address must have: an address drops articles and ``by``."""
+    return set(_words(query)) - _SMALL_WORDS or set(_words(query))
+
+
+def _is_hit(query: str, address: str, title: str) -> bool:
+    """True when the address and the title of a book have each word of *query*."""
+    wanted = _wanted(query)
     text = f"{address} {title}"
-    share = sum(_matches(w, text) for w in wanted) / len(wanted)
+    if wanted and all(_matches(w, text) for w in wanted):
+        return True
     # a long title is cut short in its address
     parts = _words(address)
     if parts and parts[-1].isdigit():
         parts.pop()
     squashed = "".join(parts)
-    if len(squashed) >= 20 and "".join(_words(query)).startswith(squashed):
-        return 1
-    return share
+    return len(squashed) >= 20 and "".join(_words(query)).startswith(squashed)
+
+
+def _is_short_for(address: str, query: str) -> bool:
+    """True when *address* names no other word than *query* has, and most of them."""
+    wanted, words = _wanted(query), set(_words(address)) - _SMALL_WORDS
+    return words <= wanted and len(words) >= 0.6 * len(wanted)
 
 
 def from_rss(rss_url, source=None):
@@ -141,33 +151,46 @@ class LoyalBooks(AudioBookSource):
                 yield html.unescape(url.group(1)), html.unescape(title.group(1)) if title else ""
 
     def _books(self, urls):
-        seen = set()
-        for url in urls:
-            if url not in seen:
+        """The books of the feeds at *urls*, in their order. Up to
+        :data:`_PARALLEL` feeds are read at a time, ahead of the caller."""
+        pool = ThreadPoolExecutor(_PARALLEL)
+        pending, seen = deque(), set()
+        try:
+            for url in urls:
+                if url in seen:
+                    continue
                 seen.add(url)
-                for b in from_rss(url + "/feed", self):
+                pending.append(pool.submit(lambda feed: list(from_rss(feed, self)), url + "/feed"))
+                if len(pending) == _PARALLEL:
+                    for b in pending.popleft().result():
+                        yield self._tag(b)
+            while pending:
+                for b in pending.popleft().result():
                     yield self._tag(b)
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
 
     def search(self, query):
         """The site has no search of its own, so the sitemap is matched by words
-        and only the feeds of the hits are read. When no book has all the words,
-        the feeds of the five nearest are read, and their own title decides."""
-        found, near = False, []
+        and only the feeds of the hits are read. When no book is a hit, the feeds
+        of the books whose address is a short form of the query are read, and
+        their own title decides."""
+        found, short = False, []
         entries = self._entries()
 
         def hits():
             nonlocal found
             for url, title in entries:
-                share = _share(query, unquote(url.split("/")[-1]).replace("-", " "), title)
-                if share == 1:
+                address = unquote(url.split("/")[-1]).replace("-", " ")
+                if _is_hit(query, address, title):
                     found = True
                     yield url
-                elif share >= 0.6:
-                    near.append((share, url))
+                elif _is_short_for(address, query):
+                    short.append(url)
 
         yield from self._books(hits())
         if not found:
-            for b in self._books(url for _, url in sorted(near, key=lambda n: -n[0])[:5]):
+            for b in self._books(short):
                 if _matches(query, " ".join([b.title] + [f"{a.first_name} {a.last_name}" for a in b.authors])):
                     yield b
 

@@ -25,15 +25,29 @@ def _book_key(book: AudioBook) -> str:
 
 
 def _words(text: str) -> list:
-    """The words of *text*, without case or accents, with ``Lisey's`` and ``J.K.`` as one word."""
+    """The words of *text* in one form: without case, accents or apostrophes,
+    ``&`` as ``and``, and initials as one word, so that ``J. R. R.``, ``J.R.R.``
+    and ``JRR`` are equal."""
     text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
-    return re.findall(r"\w+", re.sub(r"['’.]", "", text.casefold()))
+    text = re.sub(r"['’‘`]", "", text.casefold().replace("&", " and "))
+    words, initials = [], ""
+    for word in re.findall(r"[^\W_]+", text):
+        if len(word) == 1 and word.isalpha():
+            initials += word
+            continue
+        if initials:
+            words.append(initials)
+            initials = ""
+        words.append(word)
+    return words + [initials] if initials else words
 
 
 def _matches(query: str, text: str) -> bool:
     """True when each word of *query* is a word of *text*. A word of four or more
-    letters also matches the start of a longer word: ``king``, ``Kingdom``."""
-    wanted, words = _words(query), _words(text)
+    letters also matches the start of a longer word: ``king``, ``Kingdom``.
+    ``and`` is not asked for, because a title can leave it out."""
+    words = _words(text)
+    wanted = [w for w in _words(query) if w != "and"] or _words(query)
     return bool(wanted) and all(
         any(w == q or (len(q) > 3 and w.startswith(q)) for w in words) for q in wanted)
 

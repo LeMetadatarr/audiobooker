@@ -107,11 +107,13 @@ class WordPressSource(AudioBookSource):
 
     def _queries(self, query: str) -> list:
         """What to send to the site, in turn, until a post is a hit."""
-        words = re.findall(r"\w+", query)
+        # the sites write initials apart, and their search skips single letters
+        spaced = re.sub(r"\b[A-Z]{2,3}\b(?=[ .]+[A-Z][a-z])", lambda m: " ".join(m.group()), query)
+        words = [w for w in re.findall(r"\w+", spaced) if w.casefold() != "and"]
         authors = _words(" ".join(self.site_authors))
-        longest = sorted((w for w in dict.fromkeys(words) if not set(_words(w)) <= set(authors)),
+        longest = sorted((w for w in dict.fromkeys(words) if len(w) > 1 and not set(_words(w)) <= set(authors)),
                          key=len, reverse=True)
-        sent = [" ".join(words), " ".join(longest[:2]), " ".join(longest[:1])]
+        sent = [" ".join(words), " ".join(longest[:2]), *longest[:2]]
         return [q for q in dict.fromkeys(sent) if q]
 
     def _hits(self, query: str, listed=None) -> Iterable[AudioBook]:

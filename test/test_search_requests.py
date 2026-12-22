@@ -5,6 +5,8 @@ without scripts, styles and site chrome. Other book pages are minimal stand-ins.
 """
 import json
 import re
+import threading
+import time
 from itertools import islice
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -191,8 +193,8 @@ def test_no_result_for_one_word_costs_one_request(name):
     assert len(site.asked) == 1
 
 
-def test_no_result_for_more_words_costs_three_requests():
-    sent = ["a zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz"]
+def test_no_result_for_more_words_costs_four_requests():
+    sent = ["a zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz", "qqqq"]
     site = Site({f"{GOLDEN}/?s={q}": _fixture("golden_none") for q in sent})
     assert _run(GoldenAudioBooks, site, "search", "a zzzzzz of: qqqq") == []
     assert site.asked == [f"{GOLDEN}/?s={q}" for q in sent]
@@ -436,3 +438,111 @@ def test_a_dead_site_raises(cls):
         site.get.side_effect = OSError("refused")
         with pytest.raises(ScrappingError):
             _run(cls, site, method, *args)
+
+
+def _golden_corpus():
+    """``url: title`` and ``url: page`` of every recorded GoldenAudioBooks post."""
+    names = ("golden_king1", "golden_king2", "golden_king3", "golden_dune")
+    posts = {u: t for name in names for u, t in _posts(name).items()}
+    return posts, {u: _book(u, t) for u, t in posts.items()}
+
+
+def _written(text):
+    """The other ways a person writes *text*: initials, and ``&`` as ``and``."""
+    initials = lambda m: re.findall("[A-Z]", m.group())
+    run = r"\b[A-Z]\.(?: ?[A-Z]\.)*"
+    forms = {text, text.replace("&", "and"), text.replace("\u2019", ""), text.replace("\u2019", "'")}
+    for join in ("{}.", "{} "):
+        for between in ("", " "):
+            forms.add(re.sub(run, lambda m: between.join(join.format(x).strip() for x in initials(m)) + " ", text))
+    forms.add(re.sub(run, lambda m: "".join(initials(m)) + " ", text))
+    return {" ".join(f.split()) for f in forms}
+
+
+def test_every_golden_author_and_title_is_found_however_it_is_written():
+    posts, pages = _golden_corpus()
+    squash = lambda text: "".join(c for c in text.casefold().replace("&", "and") if c.isalnum())
+    lost = []
+    with patch.object(AudioBookSource, "session", WordPress(GOLDEN, posts, pages)):
+        books = [b for b in map(GoldenAudioBooks()._book, posts) if b]
+        authors = {f"{a.first_name} {a.last_name}".strip() for b in books for a in b.authors}
+        for name in [b.title for b in books] + sorted(authors):
+            # the books a plain reading of the page gives for this author or title
+            wanted = {b.streams[0] for b in books if squash(name) == squash(b.title)
+                      or any(squash(name) == squash(f"{a.first_name} {a.last_name}") for a in b.authors)}
+            for query in _written(name):
+                found = {b.streams[0] for b in GoldenAudioBooks().search(query)}
+                if wanted - found:
+                    lost.append((query, len(wanted), len(found)))
+    assert lost == []
+
+
+@pytest.mark.parametrize("query", [
+    "George R.R. Martin", "George RR Martin", "N.K. Jemisin", "J. R. R. Tolkien", "JRR Tolkien",
+    "old and new testament", "Gwendys Final Task", "kings cage",
+])
+def test_a_query_written_another_way_is_a_hit(query):
+    posts, pages = _golden_corpus()
+    with patch.object(AudioBookSource, "session", WordPress(GOLDEN, posts, pages)):
+        assert list(GoldenAudioBooks().search(query))
+
+
+@pytest.mark.parametrize("query", ["H.G. Wells", "H. G. Wells", "HG Wells"])
+def test_loyalbooks_reads_both_ways_an_address_writes_initials(query):
+    urls = [f"http://www.loyalbooks.com/book/{s}" for s in ("the-time-machine-by-hg-wells", "kipps-by-h-g-wells")]
+    site = Loyal({u.split("/")[-1]: f"{u.split('/')[-1]} by H. G. Wells" for u in urls})
+    site.pages[f"{LOYAL}/sitemap.xml"] = "<urlset>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"
+    assert len(_run(LoyalBooks, site, "search", query)) == 2
+
+
+class Slow(Loyal):
+    """Feeds that answer after a pause; counts how many are read at once."""
+
+    def __init__(self, count):
+        super().__init__()
+        self.urls = [f"http://www.loyalbooks.com/book/emma-{i}" for i in range(count)]
+        self.titles = {u.split("/")[-1]: f"Emma {i}" for i, u in enumerate(self.urls)}
+        self.pages[f"{LOYAL}/sitemap.xml"] = (
+            "<urlset>" + "".join(f"<url><loc>{u}</loc></url>" for u in self.urls) + "</urlset>")
+        self.running, self.most, self.lock = 0, 0, threading.Lock()
+
+    def get(self, url, params=None, **kwargs):
+        with self.lock:
+            self.running += 1
+            self.most = max(self.most, self.running)
+        # later feeds answer sooner, so an unordered reader would show
+        time.sleep(0.02 if url.endswith(("0/feed", "4/feed")) else 0.005)
+        try:
+            return super().get(url, params, **kwargs)
+        finally:
+            with self.lock:
+                self.running -= 1
+
+
+def test_loyalbooks_reads_four_feeds_at_a_time_and_keeps_the_order():
+    site = Slow(42)
+    assert [b.title for b in _run(LoyalBooks, site, "search", "emma")] == [f"Emma {i}" for i in range(42)]
+    assert len(site.asked) == 43
+    assert site.most == 4
+
+
+def test_loyalbooks_reads_only_a_few_feeds_ahead():
+    site = Slow(42)
+    assert len(_first(LoyalBooks, site, "search", "emma", 10)) == 10
+    assert len(site.asked) <= 1 + 10 + 3
+
+
+def test_a_feed_that_fails_in_a_later_batch_raises():
+    site = Slow(12)
+    site.pages[f"{site.urls[9]}/feed"] = 503
+    with pytest.raises(ScrappingError):
+        _run(LoyalBooks, site, "search", "emma")
+
+
+def test_loyalbooks_reads_every_short_address_when_no_book_is_a_hit():
+    urls = [f"http://www.loyalbooks.com/book/Ottawa-Folk-Festival-Robert-Service-{i}" for i in range(9)]
+    title = "Ottawa Folk Festival Robert Service Collection"
+    site = Loyal({u.split("/")[-1]: title for u in urls})
+    site.pages[f"{LOYAL}/sitemap.xml"] = "<urlset>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"
+    assert len(_run(LoyalBooks, site, "search_by_title", title)) == 9
+    assert len(site.asked) == 10
