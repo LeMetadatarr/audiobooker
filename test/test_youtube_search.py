@@ -80,3 +80,9 @@ def test_a_failure_after_the_first_book_is_not_retried():
     found, asked, pauses, error = _search("poems", [GOOD[0], RuntimeError("page 2")], GOOD)
     assert (found, asked, pauses) == (["0"], 1, 0)
     assert "page 2" in str(error)
+
+
+def test_a_video_that_a_later_page_repeats_comes_once():
+    # one video of each kind of hit comes again after the whole listing
+    again = [GOOD[2], GOOD[1], GOOD[0]]
+    assert _search("dracula", GOOD + again) == (["2", "1", "0"], 1, 0, None)

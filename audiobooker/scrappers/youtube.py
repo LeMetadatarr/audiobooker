@@ -9,7 +9,7 @@ from typing import List, Optional
 
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers import AudioBookSource, _book_key
 from audiobooker.utils import fuzzy_match
 
 try:
@@ -265,8 +265,12 @@ class _YtSourceMixin(AudioBookSource):
         reading of the listing."""
         if not query.strip():
             return
-        by_author, by_tag = [], []
+        seen, by_author, by_tag = set(), [], []
         for b in self.iterate_all():
+            key = _book_key(b)
+            if key in seen:  # a listing can repeat a video on a later page
+                continue
+            seen.add(key)
             if fuzzy_match(query, b.title):
                 yield b
             elif self._matches_author(query, b):
