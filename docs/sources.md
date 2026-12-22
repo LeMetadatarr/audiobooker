@@ -84,11 +84,11 @@ from audiobooker.scrappers.loyalbooks import LoyalBooks
 - **Genres:** the genre pages that the front page links to
 - **Streams:** MP3 URLs from RSS feed per book
 
-`search`, `search_by_title` and `search_by_author` read the sitemap, match its
-page addresses and titles by words, and read the feeds of the hits only, four at
-a time. When no book has all the words, they read the feeds of the books whose
-address is a short form of the query, and keep those whose feed title or author
-has each word of the query.
+`search`, `search_by_title` and `search_by_author` read the sitemap and then the
+feeds of the hits only, four at a time. First come the books whose address and
+title have each word of the query. Then come the books whose address, title or
+author is near the query, the nearest first, so a misspelled name is found. When
+the caller stops, the search waits for the feed reads in progress.
 
 `search_by_tag` reads the genre pages that match the tag. `iterate_popular()`
 scrapes the front page and gives each book once.
@@ -168,13 +168,19 @@ search find nothing. When no post title matches, it gets the two longest words,
 and then each of them alone. The names of the authors of the source are not among
 those words.
 
-`search` and `search_by_title` read a book page only when the post title and the
-authors of the source have each word of the query. A word of four or more
-letters also matches the start of a longer word. Case, accents and apostrophes
-do not count, `&` is `and`, and initials are equal with or without dots and
-spaces. So a misspelled query finds
-nothing, and `search` does not match tags. `search_by_tag` and
-`search_by_narrator` read the whole catalogue.
+`search` and `search_by_title` first read a book page only when the post title
+and the authors of the source have each word of the query. A word of four or
+more letters also matches the start of a longer word. Case, accents, apostrophes
+and a leading article do not count, `&` is `and`, initials are equal with or
+without dots and spaces, and an initial before a surname matches a first name.
+
+The site finds no misspelled name. So after these books, the search reads the
+other books and yields those whose title, author or tag is near the query. A
+caller that takes the first hits only does not pay for this. A caller that takes
+every hit, or a query that the site does not know, reads the whole catalogue.
+`StephenKingAudioBooks` lists no book beyond the results of the site for the
+query as written. `search_by_narrator` and `search_by_tag` read the whole
+catalogue.
 
 `AudioAnarchy.search` reads each page once.
 
