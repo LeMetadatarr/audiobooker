@@ -27,17 +27,17 @@ def _require_tutubo():
         )
 
 
-def _iter_videos(listing, url: str):
-    """Yield the videos of a tutubo ``Channel`` or ``Playlist`` as plain dicts.
+def _iter_videos(read, url: str, may_be_empty: bool = False):
+    """Yield the videos of ``read(url)``, a tutubo listing, as plain dicts.
 
     A listing that fails before its first video is asked again once. A listing
     that fails raises :class:`ScrappingError`, and so does one that holds no
-    video with a title.
+    video with a title, unless it ``may_be_empty``.
     """
     titled = False
     for retry in (True, False):
         try:
-            for video in listing(url).videos:
+            for video in read(url):
                 if not video.title:
                     continue
                 titled = True
@@ -49,18 +49,32 @@ def _iter_videos(listing, url: str):
             if titled or not retry:
                 raise ScrappingError(f"YouTube listing failed for {url}: {exc}") from exc
             time.sleep(2)
-    if not titled:
+    if not titled and not may_be_empty:
         raise ScrappingError(f"No video with a title at {url}")
 
 
 def _iter_channel_videos(channel_url: str):
     _require_tutubo()
-    return _iter_videos(_YTChannel, channel_url)
+    return _iter_videos(lambda url: _YTChannel(url).videos, channel_url)
+
+
+def _iter_search_videos(channel_url: str, query: str):
+    _require_tutubo()
+    videos = _iter_videos(lambda url: _YTChannel(url).search(query), channel_url,
+                          may_be_empty=True)
+    # search results carry a description and the listing does not: drop it, so
+    # that a book is the same whether it comes from a search or from the listing
+    return ({**v, "desc": ""} for v in videos)
 
 
 def _iter_playlist_videos(playlist_url: str):
     _require_tutubo()
-    return _iter_videos(_YTPlaylist, playlist_url)
+    return _iter_videos(lambda url: _YTPlaylist(url).videos, playlist_url)
+
+
+#: a channel search stops after this many results in a row that do not match;
+#: one result page of YouTube holds 30
+_MAX_MISSES = 30
 
 
 # ---------------------------------------------------------------------------
@@ -248,8 +262,31 @@ class _YtSourceMixin(AudioBookSource):
             extract_metadata=self.extract_metadata,
         )
 
+    def _book(self, v: dict) -> Optional[AudioBook]:
+        """The book of a video, or ``None`` when the source leaves it out."""
+        if v.get("runtime", 0) < self.min_runtime:
+            return None
+        book = self._make_book(v)
+        return None if self._title_blocked(book.title) else self._tag(book)
+
+    def iterate_all(self):
+        for v in self._videos():
+            book = self._book(v)
+            if book:
+                yield book
+
     def iterate_popular(self):
         return self.iterate_all()
+
+    def _hits(self, query, match, configured=()):
+        """The books that pass ``match``. ``configured`` holds the values of the
+        source that every book can carry."""
+        return (b for b in self.iterate_all() if match(b))
+
+    @staticmethod
+    def _names(people) -> List[str]:
+        return [name for p in people if p
+                for name in (f"{p.first_name} {p.last_name}".strip(), p.last_name)]
 
     @staticmethod
     def _matches_author(query, book: AudioBook) -> bool:
@@ -266,37 +303,36 @@ class _YtSourceMixin(AudioBookSource):
         if not query.strip():
             return
         by_author, by_tag = [], []
-        for b in self.iterate_all():
+
+        def match(book):
+            return (fuzzy_match(query, book.title) or self._matches_author(query, book)
+                    or self._matches_tag(query, book))
+
+        for b in self._hits(query, match, self._names(self.authors) + self.tags):
             if fuzzy_match(query, b.title):
                 yield b
             elif self._matches_author(query, b):
                 by_author.append(b)
-            elif self._matches_tag(query, b):
+            else:
                 by_tag.append(b)
         yield from by_author
         yield from by_tag
 
     def search_by_title(self, query):
-        for b in self.iterate_all():
-            if fuzzy_match(query, b.title):
-                yield b
+        return self._hits(query, lambda b: fuzzy_match(query, b.title))
 
     def search_by_author(self, query):
-        for b in self.iterate_all():
-            if self._matches_author(query, b):
-                yield b
+        return self._hits(query, lambda b: self._matches_author(query, b),
+                          self._names(self.authors))
 
     def search_by_tag(self, query):
-        for b in self.iterate_all():
-            if self._matches_tag(query, b):
-                yield b
+        return self._hits(query, lambda b: self._matches_tag(query, b), self.tags)
 
     def search_by_narrator(self, query):
-        for b in self.iterate_all():
-            if b.narrator:
-                full = f"{b.narrator.first_name} {b.narrator.last_name}".strip()
-                if fuzzy_match(query, full) or fuzzy_match(query, b.narrator.last_name):
-                    yield b
+        def match(book):
+            return any(fuzzy_match(query, n) for n in self._names([book.narrator]))
+
+        return self._hits(query, match, self._names([self.narrator]))
 
 
 @dataclass
@@ -333,14 +369,25 @@ class YoutubeChannelSource(_YtSourceMixin):
     extract_metadata: bool = True
     title_blacklist: List[str] = field(default_factory=list)
 
-    def iterate_all(self):
-        for v in _iter_channel_videos(self.channel_url):
-            if v.get("runtime", 0) < self.min_runtime:
-                continue
-            book = self._make_book(v)
-            if self._title_blocked(book.title):
-                continue
-            yield self._tag(book)
+    def _videos(self):
+        return _iter_channel_videos(self.channel_url)
+
+    def _hits(self, query, match, configured=()):
+        """Ask the search of the channel. A query that matches a configured
+        value can match any book, so it reads the listing."""
+        if any(fuzzy_match(query, value) for value in configured):
+            yield from super()._hits(query, match)
+            return
+        misses = 0
+        for v in _iter_search_videos(self.channel_url, query):
+            book = self._book(v)
+            if book and match(book):
+                misses = 0
+                yield book
+            else:
+                misses += 1
+                if misses == _MAX_MISSES:
+                    return
 
 
 @dataclass
@@ -373,14 +420,8 @@ class YoutubePlaylistSource(_YtSourceMixin):
     extract_metadata: bool = True
     title_blacklist: List[str] = field(default_factory=list)
 
-    def iterate_all(self):
-        for v in _iter_playlist_videos(self.playlist_url):
-            if v.get("runtime", 0) < self.min_runtime:
-                continue
-            book = self._make_book(v)
-            if self._title_blocked(book.title):
-                continue
-            yield self._tag(book)
+    def _videos(self):
+        return _iter_playlist_videos(self.playlist_url)
 
 
 # ---------------------------------------------------------------------------

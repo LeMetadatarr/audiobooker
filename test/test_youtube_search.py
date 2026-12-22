@@ -1,4 +1,4 @@
-"""``search`` on a YouTube source reads the listing once."""
+"""``search`` on a YouTube playlist reads the listing once."""
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("tutubo")
 
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers.youtube import YoutubeChannelSource
+from audiobooker.scrappers.youtube import YoutubePlaylistSource
 
 # title and description: one book matches "dracula" by tag, one by author, one by title
 VIDEOS = [("Poems #dracula", ""), ("Old Tales", "by Ann Dracula"), ("Dracula", ""), ("Night Songs", "")]
@@ -19,7 +19,7 @@ def _video(n, title, desc):
 
 
 def _listing(*runs):
-    """A stand-in for tutubo's ``Channel``: request ``n`` plays ``runs[n]``,
+    """A stand-in for tutubo's ``Playlist``: request ``n`` plays ``runs[n]``,
     where an exception in the run is raised in its place."""
     asked = []
 
@@ -40,9 +40,9 @@ def _listing(*runs):
 
 def _search(query, *runs):
     listing, asked = _listing(*runs)
-    with patch("audiobooker.scrappers.youtube._YTChannel", listing), \
+    with patch("audiobooker.scrappers.youtube._YTPlaylist", listing), \
             patch("audiobooker.scrappers.youtube.time.sleep") as sleep:
-        source = YoutubeChannelSource(channel_url="http://x")
+        source = YoutubePlaylistSource(playlist_url="http://x")
         found, error = [], None
         try:
             for book in source.search(query):

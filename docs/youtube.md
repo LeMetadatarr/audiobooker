@@ -186,9 +186,17 @@ streams. A downstream player must resolve them, for example with `yt-dlp`.
 
 ## Requests
 
-`search` reads the listing once. It gives the title matches as it finds them,
-then the author matches, then the tag matches. YouTube pages a listing, so a
-search without a match reads every page of the channel.
+A channel source asks the search of the channel. A search without a match costs
+one or two requests. It stops after 30 results in a row that do not match.
+YouTube picks the candidates, so a misspelled query can find nothing. The books
+of a search are the same as those of `iterate_all`.
 
-A listing that fails before its first video is asked again once, after two
-seconds. A second failure raises `ScrappingError`.
+A query that matches a configured author, tag or narrator of the source can
+match any book. Such a search reads the whole listing, and so does each search
+on a playlist source.
+
+`search` gives the title matches as it finds them, then the author matches, then
+the tag matches.
+
+A listing or search that fails before its first video is asked again once, after
+two seconds. A second failure raises `ScrappingError`.
