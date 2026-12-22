@@ -14,6 +14,12 @@ _default_session = requests.Session()
 _default_session.headers.update({"User-Agent": random_user_agent()})
 
 
+def _book_key(book: AudioBook) -> str:
+    """Identity of a search result: the source's id, else the streams, else
+    every field. Never the title alone, because editions share it."""
+    return repr(book.external_ids or book.streams or book)
+
+
 class AudioBookSource:
     # Class-level default for backward compatibility — code that reads
     # ``AudioBookSource.session`` directly continues to work.
@@ -43,18 +49,13 @@ class AudioBookSource:
         if not query.strip():
             return
         seen = set()
-        for b in self.search_by_title(query):
-            if id(b) not in seen:
-                seen.add(id(b))
-                yield b
-        for b in self.search_by_author(query):
-            if id(b) not in seen:
-                seen.add(id(b))
-                yield b
-        for b in self.search_by_tag(query):
-            if id(b) not in seen:
-                seen.add(id(b))
-                yield b
+        for found in (self.search_by_title, self.search_by_author, self.search_by_tag):
+            for b in found(query):
+                # not id(b): Python gives the id of a dropped book to the next one
+                key = _book_key(b)
+                if key not in seen:
+                    seen.add(key)
+                    yield b
 
     def search_by_narrator(self, query) -> Iterable[AudioBook]:
         for b in self.iterate_all():
