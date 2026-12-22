@@ -48,7 +48,8 @@ no leading English article, so `The Count of Monte Cristo` is searched as
 
 The API matches the last name of an author. When the full query finds no author,
 `search_by_author` asks for its last word and keeps the books whose author has
-all the words of the query. It reads the first 50 books of that last name.
+all the words of the query. `hg wells` finds H. G. Wells, and `charlotte bronte`
+finds Charlotte Brontë. It reads the first 50 books of that last name.
 
 `search` gives the title matches and then the author matches. An empty query
 gives nothing.
