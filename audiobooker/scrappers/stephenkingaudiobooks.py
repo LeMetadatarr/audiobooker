@@ -4,7 +4,7 @@ from typing import Iterable
 from audiobooker.exceptions import ParseErrorException
 from audiobooker.base import AudioBook, BookAuthor, AudiobookNarrator
 from audiobooker.scrappers.wordpress import WordPressSource
-from audiobooker.utils import get_soup, extractor_narrator, extract_year, iter_sitemap_urls
+from audiobooker.utils import get_soup, extractor_narrator, extract_year
 
 _BASE = "https://stephenkingaudiobooks.com"
 _SITEMAP = "https://stephenkingaudiobooks.com/wp-sitemap-posts-post-1.xml"
@@ -14,8 +14,8 @@ _SITEMAP = "https://stephenkingaudiobooks.com/wp-sitemap-posts-post-1.xml"
 class StephenKingAudioBook:
     url: str
 
-    def parse_page(self):
-        soup = get_soup(self.url)
+    def parse_page(self, soup=None):
+        soup = soup or get_soup(self.url)
         if not soup:
             return None
 
@@ -71,14 +71,8 @@ class StephenKingAudioBooks(WordPressSource):
     base_url = _BASE
     site_authors = ("Stephen King", "J.K. Rowling")
 
-    def read_book(self, url):
-        return StephenKingAudioBook(url=url).parse_page()
+    def read_book(self, url, soup):
+        return StephenKingAudioBook(url=url).parse_page(soup)
 
     def iterate_all(self) -> Iterable[AudioBook]:
-        for url in iter_sitemap_urls(_SITEMAP):
-            try:
-                book = StephenKingAudioBook(url=url).parse_page()
-                if book:
-                    yield self._tag(book)
-            except Exception:
-                continue
+        yield from self._books(self._sitemap_urls(_SITEMAP))

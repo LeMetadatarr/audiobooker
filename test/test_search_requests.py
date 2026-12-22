@@ -1,12 +1,16 @@
-"""A search reads the pages of its hits, not the whole catalogue.
+"""A search reads the pages of its hits only, and a failed page raises. No network.
 
-``fixtures/search`` holds the post lists of one live ``?s=`` page of each
-WordPress site. The book pages are minimal stand-ins.
+``fixtures/search/live`` holds recorded pages of each source, cut to the body
+without scripts, styles and site chrome. Other book pages are minimal stand-ins.
 """
+import json
+import re
+from itertools import islice
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from bs4 import BeautifulSoup
 
 from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers import AudioBookSource
@@ -17,99 +21,418 @@ from audiobooker.scrappers.hpaudiotales import HPTalesAudioBooks
 from audiobooker.scrappers.loyalbooks import LoyalBooks
 from audiobooker.scrappers.stephenkingaudiobooks import StephenKingAudioBooks
 
-FIXTURES = Path(__file__).parent / "fixtures" / "search"
+FIXTURES = Path(__file__).parent / "fixtures" / "search" / "live"
+GOLDEN = "https://goldenaudiobooks.com"
+SK = "https://stephenkingaudiobooks.com"
+HP = "https://hpaudiotales.com"
+DARKER = "https://darkerprojects.com"
+AA = "https://www.audioanarchy.org"
+LOYAL = "https://www.loyalbooks.com"
+# what a challenge page looks like: status 200 and none of the site's markup
+CHALLENGE = "<html><head><title>Just a moment...</title></head><body><div></div></body></html>"
+
+# source, address, class of the book heading, recorded results page, the page
+# for no result, and a query with 10 or more hits
+SITES = {
+    "golden": (GoldenAudioBooks, GOLDEN, "title-page", "golden_king1", "golden_none", "king"),
+    "sk": (StephenKingAudioBooks, SK, "title-page", "sk_it1", "sk_none", "stephen king"),
+    "hp": (HPTalesAudioBooks, HP, "entry-title", "hp_harry1", "hp_none", "harry potter"),
+    "darker": (DarkerProjects, DARKER, "entry-title", "darker_star1", "darker_none", "st"),
+}
+SITEMAPS = {
+    "golden": f"{GOLDEN}/sitemap_index.xml",
+    "sk": f"{SK}/wp-sitemap-posts-post-1.xml",
+    "hp": f"{HP}/wp-sitemap-posts-post-1.xml",
+    "darker": f"{DARKER}/wp-sitemap-posts-post-1.xml",
+}
 
 
-def _listing(name):
-    return (FIXTURES / f"{name}.html").read_text()
+def _fixture(name, ext="html"):
+    return (FIXTURES / f"{name}.{ext}").read_text()
+
+
+def _posts(name):
+    """``url: title`` of a recorded results page."""
+    soup = BeautifulSoup(_fixture(name), "html.parser")
+    links = (a.select_one("h2 a[href], h4 a[href]") for a in soup.find_all("article"))
+    return {a["href"]: a.get_text(strip=True).replace("\xa0", " ") for a in links if a}
+
+
+def _listing(posts):
+    articles = "".join(f'<article><h2><a href="{u}">{t}</a></h2></article>' for u, t in posts.items())
+    return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body>'
+
+
+def _book(url, title, heading="title-page"):
+    return (f'<html><head><title>{title}</title></head><body class="single"><h1 class="{heading}">{title}</h1>'
+            f'<span class="post-meta-category">King</span>'
+            f'<div class="post-single clearfix"><p>d</p><audio><a href="{url}1.mp3">{url}</a></audio></div>'
+            f'<div class="audioigniter-root" data-tracks-url="{url}tracks"></div></body></html>')
 
 
 class Site:
-    """A session that answers from ``pages`` and records each URL."""
+    """A session that answers from ``pages`` and records each URL. A page is a
+    text, an HTTP status, or an exception. An unknown URL gives an empty page."""
 
-    def __init__(self, pages, default=""):
-        self.pages, self.default, self.asked = pages, default, []
+    def __init__(self, pages):
+        self.pages, self.asked = pages, []
+
+    def answer(self, url):
+        if url.endswith("/tracks") or url.endswith("tracks"):
+            return json.dumps([{"audio": url[:-len("tracks")]}])
+        return ""
 
     def get(self, url, params=None, **kwargs):
         if params and "s" in params:
             url = f"{url}?s={params['s']}"
         self.asked.append(url)
-        resp = MagicMock(status_code=200, text=self.pages.get(url, self.default))
-        resp.json.return_value = [{"audio": "http://x/1.mp3"}]
+        page = self.pages[url] if url in self.pages else self.answer(url)
+        if isinstance(page, Exception):
+            raise page
+        status = page if isinstance(page, int) else 200
+        text = "" if isinstance(page, int) else page
+        resp = MagicMock(status_code=status, text=text, content=text.encode())
+        resp.json.side_effect = lambda: json.loads(text)
+        if status >= 400:
+            resp.raise_for_status.side_effect = OSError(str(status))
         return resp
 
 
-def _run(cls, site, method, query):
-    """Run one search offline; a catalogue scan would read the sitemap's books."""
-    scan = [f"http://catalogue/{n}" for n in range(30)]
-    module = cls.__module__
-    with patch.object(AudioBookSource, "session", site), \
-            patch(f"{module}.iter_sitemap_urls", return_value=scan, create=True):
-        return list(getattr(cls(), method)(query))
+def _run(cls, site, method, *args):
+    with patch.object(AudioBookSource, "session", site):
+        return list(getattr(cls(), method)(*args))
 
 
-def _book(title, h1_class="title-page"):
-    return (f'<title>{title}</title><h1 class="{h1_class}">{title}</h1><span class="post-meta-category">Horror</span>'
-            '<div class="post-single clearfix"><p>d</p><audio><a>http://x/1.mp3</a></audio></div>'
-            '<div class="audioigniter-root" data-tracks-url="http://x/tracks"></div>')
+def _first(cls, site, method, query, count):
+    with patch.object(AudioBookSource, "session", site):
+        return list(islice(getattr(cls(), method)(query), count))
 
 
-CASES = [
-    (GoldenAudioBooks, "https://goldenaudiobooks.com/?s=dracula", "goldenaudiobooks_dracula", "dracula",
-     "https://goldenaudiobooks.com/bram-stoker-dracula-audio-book/", "Bram Stoker – Dracula Audiobook", "title-page"),
-    (HPTalesAudioBooks, "https://hpaudiotales.com/?s=goblet of fire", "hpaudiotales_goblet", "goblet of fire",
-     None, "Harry Potter and the Goblet of Fire Audiobook", "entry-title"),
-    (StephenKingAudioBooks, "https://stephenkingaudiobooks.com/?s=shining", "stephenking_shining", "shining",
-     "https://stephenkingaudiobooks.com/the-shining/", "Stephen King – The Shining Audiobook", "title-page"),
+def _site(base, query, heading, *listings, empty="golden_none"):
+    """The recorded result pages in order, then an empty one, and a book per post."""
+    pages = {}
+    for number, name in enumerate(listings + (empty,), start=1):
+        page = re.sub(r'(/page/\d+/\?s=)[^"]*', rf"\g<1>{query}", _fixture(name))  # the links name the recorded query
+        pages[f"{base}/?s={query}" if number == 1 else f"{base}/page/{number}/?s={query}"] = page
+        for url, title in _posts(name).items():
+            pages[url] = _book(url, title, heading)
+    return Site(pages)
+
+
+def _golden(query):
+    return _site(GOLDEN, query, "title-page", "golden_king1", "golden_king2", "golden_king3")
+
+
+# every live title of three "king" result pages with a word that starts "king" in title or author
+KING = [
+    "The Wolf King", "The Veiled Kingdom", "The Ashes and the Star-Cursed King", "King of Sloth",
+    "Gin Fling", "Bourbon Bliss", "Highball Rush", "Homecoming King", "Stop People Pleasing",
+    "Fairy Tale", "Gwendy\u2019s Final Task (Online)", "The Killings at Kingfisher Hill",
+    "How to Defeat a Demon King in Ten Easy Steps", "A Kingdom of Flesh and Fire", "The Fisher King",
+    "Kingdom of the Wicked", "Later", "King\u2019s Cage", "Deviant King", "Deacon King Kong",
+    "King James Version The Complete Old & New Testament", "The Poisonwood Bible", "The Way of Kings",
+    "The Last Kingdom", "Siddhartha\u2019s Brain", "Beauty\u2019s Kingdom", "End of Watch", "Mr. Mercedes",
+    "A King\u2019s Ransom", "The Return of the King", "A Clash of Kings", "Revival", "Cujo",
+    "The Long Walk", "Blockade Billy", "UR", "Under the Dome Free", "Throttle", "Morality",
+    "Just After Sunset", "Duma Key", "Blaze", "Lisey\u2019s Story", "Cell",
 ]
 
 
-@pytest.mark.parametrize("cls, search_url, fixture, query, hit, title, h1", CASES,
-                         ids=["golden", "hptales", "stephenking"])
+def test_a_word_of_the_title_or_the_author_is_a_hit():
+    assert [b.title for b in _run(GoldenAudioBooks, _golden("king"), "search", "king")] == KING
+
+
+@pytest.mark.parametrize("title", ["UR", "Blaze", "Cell"])
 @pytest.mark.parametrize("method", ["search", "search_by_title"])
-def test_a_title_search_reads_the_listing_and_its_hits(cls, search_url, fixture, query, hit, title, h1, method):
-    site = Site({search_url: _listing(fixture)}, default=_book(title, h1))
-    books = _run(cls, site, method, query)
-    assert books
-    assert all(query in b.title.lower() for b in books)
-    pages = [u for u in site.asked if u not in (search_url, "http://x/tracks") and "/page/" not in u]
-    assert len(pages) == len(books) <= 3
-    if hit:
-        assert pages == [hit]
+def test_a_short_exact_title_is_found(method, title):
+    assert [b.title for b in _run(GoldenAudioBooks, _golden(title), method, title)] == [title]
 
 
-def test_darker_projects_reads_only_the_matching_post():
-    site = Site({"https://darkerprojects.com/?s=ships and stars": _listing("darkerprojects_star")},
-                default=_book("TFB – EP 007: Of Ships and Stars"))
-    books = _run(DarkerProjects, site, "search_by_title", "ships and stars")
-    assert [b.title for b in books] == ["TFB – EP 007: Of Ships and Stars"]
-    assert len(site.asked) == 2
+def test_a_two_letter_title_is_found():
+    titles = [b.title for b in _run(StephenKingAudioBooks, _site(SK, "It", "title-page", "sk_it1"),
+                                    "search_by_title", "It")]
+    assert "Stephen King \u2013 It" in titles
+    assert all("it" in t.lower().split() for t in titles)
 
 
-@pytest.mark.parametrize("cls", [GoldenAudioBooks, HPTalesAudioBooks, DarkerProjects, StephenKingAudioBooks])
-def test_a_failed_listing_raises(cls):
-    site = MagicMock()
-    site.get.side_effect = OSError("refused")
+def test_a_one_word_title_is_found_on_golden():
+    site = _site(GOLDEN, "dune", "title-page", "golden_dune")
+    assert "Dune (Free Online)" in [b.title for b in _run(GoldenAudioBooks, site, "search_by_title", "dune")]
+
+
+def test_an_author_search_takes_the_authors_only():
+    titles = [b.title for b in _run(GoldenAudioBooks, _golden("kingsley"), "search_by_author", "kingsley")]
+    assert titles == ["Gin Fling", "Bourbon Bliss", "Highball Rush"]
+
+
+@pytest.mark.parametrize("name", ["golden", "sk", "hp"])
+def test_the_next_results_page_of_each_site_is_read(name):
+    cls, base, heading, listing, none, query = SITES[name]
+    site = _site(base, query, heading, listing, empty=none)
+    _run(cls, site, "search", query)
+    assert [u for u in site.asked if "?s=" in u] == [f"{base}/?s={query}", f"{base}/page/2/?s={query}"]
+
+
+@pytest.mark.parametrize("name", SITES)
+def test_ten_books_cost_one_results_page_and_ten_book_pages(name):
+    cls, base, heading, listing, none, query = SITES[name]
+    site = _site(base, query, heading, listing, empty=none)
+    assert len(_first(cls, site, "search", query, 10)) == 10
+    pages = [u for u in site.asked if not u.endswith("tracks")]
+    assert len(pages) == 11
+    assert len(site.asked) - 11 == (10 if name == "hp" else 0)
+
+
+@pytest.mark.parametrize("name", SITES)
+def test_no_result_for_one_word_costs_one_request(name):
+    cls, base, *_, none, _ = SITES[name]
+    site = Site({f"{base}/?s=qzxqzxqzx": _fixture(none)})
+    assert _run(cls, site, "search", "qzxqzxqzx") == []
+    assert len(site.asked) == 1
+
+
+def test_no_result_for_more_words_costs_three_requests():
+    sent = ["a zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz"]
+    site = Site({f"{GOLDEN}/?s={q}": _fixture("golden_none") for q in sent})
+    assert _run(GoldenAudioBooks, site, "search", "a zzzzzz of: qqqq") == []
+    assert site.asked == [f"{GOLDEN}/?s={q}" for q in sent]
+
+
+class WordPress(Site):
+    """``?s=`` as the live sites answer it: each word must be in the post title,
+    single letters do not count, and a word with a sign finds nothing."""
+
+    def __init__(self, base, posts, books):
+        super().__init__(books)
+        self.base, self.posts = base, posts
+
+    def answer(self, url):
+        if not url.startswith(f"{self.base}/?s="):
+            return super().answer(url)
+        terms = url.split("?s=", 1)[1].lower().split()
+        terms = [t for t in terms if not re.fullmatch("[a-z]", t)] or terms
+        hits = {u: t for u, t in self.posts.items()
+                if all(re.fullmatch(r"\w+", w) and w in t.lower() for w in terms)}
+        return _listing(hits)
+
+
+@pytest.mark.parametrize("name, listings", [
+    ("golden", ["golden_king1", "golden_king2", "golden_king3", "golden_dune"]),
+    ("sk", ["sk_it1"]),
+    ("hp", ["hp_harry1"]),
+    ("darker", ["darker_star1"]),
+])
+def test_each_listed_book_is_found_again_by_its_title(name, listings):
+    cls, base, heading = SITES[name][:3]
+    posts = {u: t for listing in listings for u, t in _posts(listing).items()}
+    # DarkerProjects takes the book title from <title>, which ends with the site name
+    suffix = " \u2013 Darker Projects" if name == "darker" else ""
+    books = {u: _book(u, t + suffix, heading) for u, t in posts.items()}
+    lost = []
+    for url in posts:
+        with patch.object(AudioBookSource, "session", WordPress(base, posts, books)):
+            book = cls()._book(url)
+            if book and not any(b.streams == book.streams for b in cls().search_by_title(book.title)):
+                lost.append(book.title)
+    assert lost == []
+
+
+@pytest.mark.parametrize("name, listing, book, part", [
+    ("golden", "golden_king3", "golden_book", "-ur-"),
+    ("sk", "sk_it1", "sk_book", "/it-book/"),
+    ("hp", "hp_harry1", "hp_book", "goblet-of-fire"),
+    ("darker", "darker_star1", "darker_book", "ships-and-stars"),
+])
+def test_a_recorded_book_page_is_read(name, listing, book, part):
+    cls = SITES[name][0]
+    url, title = next((u, t) for u, t in _posts(listing).items() if part in u)
+    page = _fixture(book).replace("https://hpaudiotales.com/?audioigniter_playlist_id=684", "http://x/list")
+    site = Site({url: page, "http://x/list": _fixture("hp_tracks", "json")})
+    with patch.object(AudioBookSource, "session", site):
+        assert cls()._book(url).streams
+
+
+def test_a_page_without_audio_is_no_book():
+    url = f"{DARKER}/about/"
+    site = Site({f"{DARKER}/?s=about us": _listing({url: "About Us"}), url: _fixture("darker_about")})
+    assert _run(DarkerProjects, site, "search_by_title", "about us") == []
+    assert url in site.asked
+
+
+@pytest.mark.parametrize("name", SITES)
+@pytest.mark.parametrize("page", [CHALLENGE, "", 503, 404, OSError("timed out")],
+                         ids=["challenge", "empty", "503", "404", "timeout"])
+def test_a_results_page_that_fails_raises(name, page):
+    cls, base = SITES[name][:2]
     with pytest.raises(ScrappingError):
-        _run(cls, site, "search", "dracula")
+        _run(cls, Site({f"{base}/?s=dracula": page}), "search", "dracula")
+
+
+@pytest.mark.parametrize("name", SITES)
+def test_results_without_readable_posts_raise(name):
+    cls, base = SITES[name][:2]
+    page = '<body class="search search-results"><div>new markup</div></body>'
+    with pytest.raises(ScrappingError):
+        _run(cls, Site({f"{base}/?s=dracula": page}), "search", "dracula")
+
+
+def _one_book(name, answer):
+    """A site whose results page and sitemap list one book page."""
+    base = SITES[name][1]
+    url = f"{base}/a-book/"
+    sitemap = f"<urlset><url><loc>{url}</loc></url></urlset>"
+    return url, Site({f"{base}/?s=book": _listing({url: "A Book"}), SITEMAPS[name]: sitemap, url: answer})
+
+
+@pytest.mark.parametrize("name", SITES)
+@pytest.mark.parametrize("method, args", [("search_by_title", ["book"]), ("iterate_all", [])])
+@pytest.mark.parametrize("answer", [CHALLENGE, '<body class="single"></body>', 503, OSError("timed out")],
+                         ids=["challenge", "no post", "503", "timeout"])
+def test_a_book_page_that_fails_raises(name, method, args, answer):
+    url, site = _one_book(name, answer)
+    with pytest.raises(ScrappingError):
+        _run(SITES[name][0], site, method, *args)
+
+
+@pytest.mark.parametrize("name", SITES)
+def test_a_book_page_that_is_gone_is_no_book(name):
+    url, site = _one_book(name, 404)
+    assert _run(SITES[name][0], site, "iterate_all") == []
+    assert url in site.asked
+
+
+@pytest.mark.parametrize("name", SITES)
+@pytest.mark.parametrize("sitemap", [CHALLENGE, 503], ids=["challenge", "503"])
+def test_a_sitemap_that_fails_raises(name, sitemap):
+    with pytest.raises(ScrappingError):
+        _run(SITES[name][0], Site({SITEMAPS[name]: sitemap}), "iterate_all")
+
+
+def test_golden_reads_each_sitemap_of_the_index():
+    part, index = f"{GOLDEN}/post-sitemap.xml", SITEMAPS["golden"]
+    urls = re.findall(r"<loc>(.*?)</loc>", _fixture("golden_post_sitemap", "xml"))
+    pages = {u: _book(u, "A \u2013 B") for u in urls}
+    pages[index] = f"<sitemapindex><sitemap><loc>{part}</loc></sitemap></sitemapindex>"
+    pages[part] = _fixture("golden_post_sitemap", "xml")
+    books = _run(GoldenAudioBooks, Site(pages), "iterate_all")
+    assert [b.streams[0] for b in books] == [u for u in urls if u.rstrip("/") != GOLDEN]
+    assert books
+
+
+def test_a_track_list_that_fails_raises():
+    url = f"{HP}/a-book/"
+    site = Site({f"{HP}/?s=book": _listing({url: "A Book"}), url: _book(url, "A Book", "entry-title"),
+                 f"{url}tracks": CHALLENGE})
+    with pytest.raises(ScrappingError):
+        _run(HPTalesAudioBooks, site, "search_by_title", "book")
+
+
+@pytest.mark.parametrize("name", SITES)
+def test_the_front_page_listing_raises_for_a_failed_book(name):
+    cls, base = SITES[name][:2]
+    url = f"{base}/a-book/"
+    front = f'<body class="home"><a href="{url}">A Book</a><a href="{base}/feed/">feed</a></body>'
+    with pytest.raises(ScrappingError):
+        _run(cls, Site({base: front, url: 503}), "iterate_popular")
+
+
+def _anarchy(**pages):
+    """The two sections of AudioAnarchy, with the recorded home page and book page."""
+    urls = [f"{AA}/{a['href']}" for a in
+            (d.find("a") for d in BeautifulSoup(_fixture("aa"), "html.parser").find_all("div", {"id": "album"}))]
+    radio = f'<div id="frame"><div id="album"><a href="one.html"></a></div></div>'
+    site = {AA: _fixture("aa"), f"{AA}/radio/": radio}
+    site.update({u: _fixture("aa_book") for u in urls + [f"{AA}/radio/one.html"]})
+    site.update(pages)
+    return urls, Site(site)
 
 
 def test_audio_anarchy_reads_each_page_once_for_a_search():
-    base = "https://www.audioanarchy.org"
-    listing = '<div id="album"><a href="one.html">x</a></div><div id="album"><a href="two.html">x</a></div>'
-    site = Site({base: listing, base + "/radio/": "<p></p>",
-                 base + "/one.html": '<title>One</title><a href="1.mp3">a</a>'}, default="<title>Two</title>")
-    books = _run(AudioAnarchy, site, "search", "One")
-    assert [b.title for b in books] == ["One"]
-    assert len(site.asked) == len(set(site.asked)) == 4
+    urls, site = _anarchy()
+    books = _run(AudioAnarchy, site, "search", "anarchy")
+    assert len(books) == len(urls) + 1 == 8
+    assert sorted(site.asked) == sorted([AA, f"{AA}/radio/", f"{AA}/radio/one.html"] + urls)
 
 
-def test_loyalbooks_popular_gives_each_book_once():
-    link = '<a href="/book/dracula"><img></a><a href="/book/dracula">Dracula</a><a href="/book/dracula"></a>'
-    site = Site({"https://www.loyalbooks.com": link})
-    book = MagicMock(source="")
-    with patch("audiobooker.scrappers.loyalbooks.from_rss", side_effect=lambda url: iter([book])) as feed:
-        with patch.object(AudioBookSource, "session", site):
-            books = list(LoyalBooks().iterate_popular())
-    assert len(books) == 1
-    assert feed.call_count == 1
+@pytest.mark.parametrize("url", [AA, f"{AA}/radio/", f"{AA}/emma.html"])
+@pytest.mark.parametrize("answer", [CHALLENGE, 503], ids=["challenge", "503"])
+def test_an_audio_anarchy_page_that_fails_raises(url, answer):
+    _, site = _anarchy(**{url: answer})
+    with pytest.raises(ScrappingError):
+        _run(AudioAnarchy, site, "iterate_all")
+
+
+def _feed(title):
+    return _fixture("loyal_dracula_feed", "xml").replace("Dracula by Bram Stoker", title)
+
+
+class Loyal(Site):
+    """The recorded sitemap, and for each feed the title ``titles`` gives it."""
+
+    def __init__(self, titles=None, **kwargs):
+        super().__init__({f"{LOYAL}/sitemap.xml": _fixture("loyal_sitemap", "xml")})
+        self.titles = titles or {}
+
+    def answer(self, url):
+        slug = url.split("/book/")[-1].removesuffix("/feed")
+        return _feed(self.titles.get(slug, "Another Book by Nobody"))
+
+
+def test_loyalbooks_reads_the_sitemap_and_the_feeds_of_the_hits():
+    site = Loyal()
+    assert len(_run(LoyalBooks, site, "search", "dracula")) == 4
+    assert len(site.asked) == 5
+
+
+def test_loyalbooks_without_a_hit_costs_one_request():
+    site = Loyal()
+    assert _run(LoyalBooks, site, "search", "qzxqzxqzx") == []
+    assert len(site.asked) == 1
+
+
+# address and feed title, as the live site gives them
+TITLES = {
+    "dracula-by-bram-stoker": "Dracula by Bram Stoker",
+    "tarzan-of-the-apes": "Tarzan of the Apes by Edgar Rice Burroughs",
+    "relativity-by-albert-einstein": "Relativity: The Special and General Theory by Albert Einstein",
+    "maerchen-by-grimm-1": "M\u00e4rchen by Jacob and Wilhelm Grimm",
+    "Smalcald-Articles-Martin-Luther": "The Smalcald Articles by Martin Luther",
+    "Ottawa-Folk-Festival-Robert-Service": "Ottawa Folk Festival Robert Service Collection by Robert W. Service",
+    "symbols-by-john-drinkwater": "Symbols by John Drinkwater",
+}
+
+
+@pytest.mark.parametrize("slug", TITLES)
+def test_loyalbooks_finds_a_book_again_by_its_title(slug):
+    title = TITLES[slug]
+    site = Loyal({slug: title})
+    assert any(b.title == title for b in _first(LoyalBooks, site, "search_by_title", title, 10))
+    assert len(site.asked) <= 7
+
+
+@pytest.mark.parametrize("answer", [CHALLENGE, 503], ids=["challenge", "503"])
+def test_a_loyalbooks_feed_or_sitemap_that_fails_raises(answer):
+    feed = f"http://www.loyalbooks.com/book/dracula-by-bram-stoker/feed"
+    for url in (feed, f"{LOYAL}/sitemap.xml"):
+        site = Loyal()
+        site.pages[url] = answer
+        with pytest.raises(ScrappingError):
+            _run(LoyalBooks, site, "search", "dracula")
+
+
+def test_loyalbooks_popular_reads_each_feed_once():
+    url = f"{LOYAL}/book/dracula-by-bram-stoker"
+    site = Loyal({"dracula-by-bram-stoker": "Dracula"})
+    site.pages[LOYAL] = 3 * '<a href="/book/dracula-by-bram-stoker">x</a>'
+    assert len(_run(LoyalBooks, site, "iterate_popular")) == 1
+    assert site.asked == [LOYAL, f"{url}/feed"]
+
+
+@pytest.mark.parametrize("cls", [GoldenAudioBooks, HPTalesAudioBooks, DarkerProjects, StephenKingAudioBooks,
+                                 LoyalBooks, AudioAnarchy])
+def test_a_dead_site_raises(cls):
+    for method, args in (("search", ["dracula"]), ("iterate_all", []), ("iterate_popular", [])):
+        site = MagicMock()
+        site.get.side_effect = OSError("refused")
+        with pytest.raises(ScrappingError):
+            _run(cls, site, method, *args)

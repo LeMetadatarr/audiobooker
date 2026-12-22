@@ -44,6 +44,6 @@ def test_search_by_author():
 
 
 def test_search_by_tag():
-    book = _first(LoyalBooks().search_by_tag("Horror"))
+    book = _first(LoyalBooks().search_by_tag("Mystery"))
     assert isinstance(book, AudioBook)
     assert book.title

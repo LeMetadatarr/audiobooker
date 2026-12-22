@@ -1,25 +1,24 @@
+import html
+import re
+from urllib.parse import unquote
+
 import feedparser
+from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor
-from audiobooker.scrappers import AudioBookSource
-from audiobooker.utils import normalize_name, get_soup, fuzzy_match, iter_sitemap_urls
+from audiobooker.exceptions import ScrappingError
+from audiobooker.scrappers import AudioBookSource, _matches, _words
+from audiobooker.utils import normalize_name, fuzzy_match
 
 _BASE = "https://www.loyalbooks.com"
 _SITEMAP = _BASE + "/sitemap.xml"
+_SMALL_WORDS = {"a", "an", "and", "by", "of", "the"}
 
-# Genre browsing pages exposed by LoyalBooks
+# the genre pages the front page links to
 _GENRE_PATHS = [
-    "Action_and_Adventure", "Ancient_Texts", "Animals", "Art,_Design_and_Architecture",
-    "Biography_and_Memoir", "Classics_(Antiquity)", "Children_in_Fiction",
-    "Children_Non-fiction", "Comedy_and_Humour", "Drama", "Early_Modern",
-    "Fantasy", "General_Fiction", "Historical_Fiction", "History", "Horror_and_Supernatural_Fiction",
-    "Humor", "Instruction_and_How-To", "Language", "Literary_Fiction",
-    "Love,_Romance_and_Marriage", "Modern_(19th_C)", "Music_and_Theatre",
-    "Myths,_Legends_and_Fairy_Tales", "Nature_and_Wildlife", "Non-fiction",
-    "Philosophy", "Poetry", "Politics_and_Economics", "Psychology",
-    "Religion", "Science", "Science_Fiction", "Short_Stories", "Short_Works",
-    "Spiritual_and_Inspirational", "Sport_and_Recreation", "Tragedy",
-    "Travel_and_Geography", "War_and_Military", "Westerns",
+    "Adventure", "Children", "Comedy", "Fairy_tales", "Fantasy", "Fiction", "Historical_Fiction",
+    "History", "Humor", "Literature", "Mystery", "Non-fiction", "Philosophy", "Poetry", "Religion",
+    "Romance", "Science_fiction", "Short_stories", "Teen_Young_adult",
 ]
 
 
@@ -34,12 +33,36 @@ def calc_runtime(rss_data):
     return 0
 
 
-def from_rss(rss_url):
+def _share(query: str, address: str, title: str) -> float:
+    """The part of the words of *query* that the address or the title of a book
+    has, from 0 to 1. Articles and ``by`` do not count: an address drops them."""
+    wanted = [w for w in _words(query) if w not in _SMALL_WORDS] or _words(query)
+    if not wanted:
+        return 0
+    text = f"{address} {title}"
+    share = sum(_matches(w, text) for w in wanted) / len(wanted)
+    # a long title is cut short in its address
+    parts = _words(address)
+    if parts and parts[-1].isdigit():
+        parts.pop()
+    squashed = "".join(parts)
+    if len(squashed) >= 20 and "".join(_words(query)).startswith(squashed):
+        return 1
+    return share
+
+
+def from_rss(rss_url, source=None):
     """Yield a single ``AudioBook`` per LoyalBooks RSS feed.
 
     Each feed corresponds to one book; the entries inside it are chapters.
+    A feed that does not exist yields nothing; a failed one raises.
     """
-    data = feedparser.parse(rss_url)
+    resp = (source or AudioBookSource())._get(rss_url)
+    if resp is None:
+        return
+    data = feedparser.parse(resp.content)
+    if not data.get("feed", {}).get("title"):
+        raise ScrappingError(f"{rss_url} did not give a feed")
     feed = data.get("feed", {})
     lang = feed.get("language", "en")
     desc = feed.get("summary", "")
@@ -105,14 +128,48 @@ def from_rss(rss_url):
 
 class LoyalBooks(AudioBookSource):
 
-    def search(self, query):
-        for url in iter_sitemap_urls(_SITEMAP):
-            if "/book/" not in url:
-                continue
-            slug = url.split("/")[-1].replace("-", " ")
-            if fuzzy_match(query, slug):
-                for b in from_rss(url + "/feed"):
+    def _entries(self):
+        """``(url, title)`` of every book in the sitemap; many have no title there."""
+        resp = self._get(_SITEMAP)
+        text = resp.text if resp is not None else ""
+        if "<urlset" not in text:
+            raise ScrappingError(f"{_SITEMAP} did not give a sitemap")
+        for entry in text.split("<url>")[1:]:
+            url = re.search(r"<loc>(.*?)</loc>", entry)
+            if url and "/book/" in url.group(1):
+                title = re.search(r"<image:title>(.*?)</image:title>", entry)
+                yield html.unescape(url.group(1)), html.unescape(title.group(1)) if title else ""
+
+    def _books(self, urls):
+        seen = set()
+        for url in urls:
+            if url not in seen:
+                seen.add(url)
+                for b in from_rss(url + "/feed", self):
                     yield self._tag(b)
+
+    def search(self, query):
+        """The site has no search of its own, so the sitemap is matched by words
+        and only the feeds of the hits are read. When no book has all the words,
+        the feeds of the five nearest are read, and their own title decides."""
+        found, near = False, []
+        entries = self._entries()
+
+        def hits():
+            nonlocal found
+            for url, title in entries:
+                share = _share(query, unquote(url.split("/")[-1]).replace("-", " "), title)
+                if share == 1:
+                    found = True
+                    yield url
+                elif share >= 0.6:
+                    near.append((share, url))
+
+        yield from self._books(hits())
+        if not found:
+            for b in self._books(url for _, url in sorted(near, key=lambda n: -n[0])[:5]):
+                if _matches(query, " ".join([b.title] + [f"{a.first_name} {a.last_name}" for a in b.authors])):
+                    yield b
 
     def search_by_narrator(self, query):
         return iter([])  # narrator info unavailable in RSS
@@ -124,54 +181,28 @@ class LoyalBooks(AudioBookSource):
         return self.search(query)
 
     def search_by_tag(self, query):
-        seen_urls = set()
-        for genre in _GENRE_PATHS:
-            if not fuzzy_match(query, genre.replace("_", " ")):
-                continue
-            soup = get_soup(f"{_BASE}/genre/{genre}")
-            if not soup:
-                continue
-            for a in soup.find_all("a", href=True):
-                href = str(a["href"])
-                if "/book/" not in href:
-                    continue
-                url = href if href.startswith("http") else _BASE + href
-                if url in seen_urls:
-                    continue
-                seen_urls.add(url)
-                try:
-                    for b in from_rss(url + "/feed"):
-                        yield self._tag(b)
-                except Exception:
-                    continue
+        def urls():
+            for genre in _GENRE_PATHS:
+                if fuzzy_match(query, genre.replace("_", " ")):
+                    yield from self._linked(f"{_BASE}/genre/{genre}")
+
+        yield from self._books(urls())
+
+    def _linked(self, page):
+        """The book addresses that *page* links to."""
+        resp = self._get(page)
+        soup = BeautifulSoup(resp.text, "html.parser") if resp is not None else None
+        links = [str(a["href"]) for a in soup.find_all("a", href=True) if "/book/" in str(a["href"])] if soup else []
+        if not links:
+            raise ScrappingError(f"no books found at {page}")
+        for href in links:
+            yield href if href.startswith("http") else _BASE + href
 
     def iterate_popular(self):
-        soup = get_soup(_BASE)
-        if not soup:
-            return
-        seen = set()
-        for a in soup.find_all("a", href=True):
-            href = str(a["href"])
-            if "/book/" in href:
-                url = href if href.startswith("http") else _BASE + href
-                if url in seen:  # the front page links each book three times
-                    continue
-                seen.add(url)
-                try:
-                    for b in from_rss(url + "/feed"):
-                        yield self._tag(b)
-                except Exception:
-                    continue
+        yield from self._books(self._linked(_BASE))
 
     def iterate_all(self):
-        for url in iter_sitemap_urls(_SITEMAP):
-            if "/book/" not in url:
-                continue
-            try:
-                for b in from_rss(url + "/feed"):
-                    yield self._tag(b)
-            except Exception:
-                continue
+        yield from self._books(url for url, _ in self._entries())
 
 
 if __name__ == "__main__":

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+
+<title><![CDATA[Dracula by Bram Stoker]]></title>
+<link>http://www.loyalbooks.com/book/dracula-by-bram-stoker</link>
+<language>en-us</language>
+<copyright>&#169; 2026 LoyalBooks.com</copyright>
+<itunes:author>Loyal Books</itunes:author>
+
+<itunes:subtitle><![CDATA[Dracula tells the tale of a sinister Transylvanian aristocrat who seeks to retain his youth and strength by feeding off human blood.
+
+The author, Bram Stoker, a young Victorian...]]></itunes:subtitle>
+
+<itunes:summary><![CDATA[Dracula tells the tale of a sinister Transylvanian aristocrat who seeks to retain his youth and strength by feeding off human blood.
+
+The author, Bram Stoker, a young Victorian theater professional, was probably inspired by the strange epidemic of vampirism that occurred in remote parts of Eastern Europe in the 17th and 18th centuries. These stories were recounted by travelers who later arrived in England and other parts of Western Europe. Stoker initially meant the tale to be written as a play in which he wanted Sir Henry Irving, a leading Victorian actor, to play the role of the malevolent Count Dracula. However, as circumstances would have it, Irving never played the part and Stoker's story finally took the form of a novel. 
+
+The book, published in 1897, is constructed in a very interesting format. The story is told via a set of letters, diary entries, ship's logs and newspaper reports. It begins with the journey of a young lawyer, Jonathan Harker, who is traveling to Transylvania on his legal firm's business, to finalize the transfer of a property in England to an East European aristocrat, Count Dracula. Harker is initially charmed by the suave and debonair count's hospitality, but gradually comes to realize Dracula's malevolent intentions. 
+
+The plot takes up the tale of various other people in the story – Harker's fiancée Mina, her friend Lucy, a former suitor Dr Seward and his teacher, Professor Van Helsing. A host of other characters adds to the twists and turns in the narrative. 
+
+Dracula represents the dawn of Gothic horror fiction in the contemporary era and its earliest reviews called it “blood-curdling” though it didn't receive much commercial success. However, it really caught the public imagination with its American publication in 1899, and in the 20th century, when film and television versions began to appear. Today, Dracula-theme tours are one of the hottest attractions in countries like Romania in Eastern Europe and studies have uncovered the historical figures who actually existed behind the fictional character of the evil count. 
+
+A great read for a dark and gloomy night. Just make sure your windows are tightly shut!
+]]></itunes:summary>
+
+<description><![CDATA[Dracula tells the tale of a sinister Transylvanian aristocrat who seeks to retain his youth and strength by feeding off human blood.
+
+The author, Bram Stoker, a young Victorian theater professional, was probably inspired by the strange epidemic of vampirism that occurred in remote parts of Eastern Europe in the 17th and 18th centuries. These stories were recounted by travelers who later arrived in England and other parts of Western Europe. Stoker initially meant the tale to be written as a play in which he wanted Sir Henry Irving, a leading Victorian actor, to play the role of the malevolent Count Dracula. However, as circumstances would have it, Irving never played the part and Stoker's story finally took the form of a novel. 
+
+The book, published in 1897, is constructed in a very interesting format. The story is told via a set of letters, diary entries, ship's logs and newspaper reports. It begins with the journey of a young lawyer, Jonathan Harker, who is traveling to Transylvania on his legal firm's business, to finalize the transfer of a property in England to an East European aristocrat, Count Dracula. Harker is initially charmed by the suave and debonair count's hospitality, but gradually comes to realize Dracula's malevolent intentions. 
+
+The plot takes up the tale of various other people in the story – Harker's fiancée Mina, her friend Lucy, a former suitor Dr Seward and his teacher, Professor Van Helsing. A host of other characters adds to the twists and turns in the narrative. 
+
+Dracula represents the dawn of Gothic horror fiction in the contemporary era and its earliest reviews called it “blood-curdling” though it didn't receive much commercial success. However, it really caught the public imagination with its American publication in 1899, and in the 20th century, when film and television versions began to appear. Today, Dracula-theme tours are one of the hottest attractions in countries like Romania in Eastern Europe and studies have uncovered the historical figures who actually existed behind the fictional character of the evil count. 
+
+A great read for a dark and gloomy night. Just make sure your windows are tightly shut!
+]]></description>
+
+<itunes:keywords><![CDATA[Dracula, Bram Stoker, loyalbooks.com, Loyal Books, audio books, audiobook, free audio books, ebooks]]></itunes:keywords>
+
+<itunes:explicit>clean</itunes:explicit>
+
+<itunes:owner>
+<itunes:name>Loyal Books</itunes:name>
+<itunes:email>feeds@loyalbooks.com</itunes:email>
+</itunes:owner>
+
+<itunes:image href="http://www.loyalbooks.com/image/feed/Dracula-Bram-Stoker.jpg" />
+<image>
+<url>http://www.loyalbooks.com/image/feed/Dracula-Bram-Stoker.jpg</url>
+<title><![CDATA[Dracula by Bram Stoker]]></title>
+<link>http://www.loyalbooks.com/book/dracula-by-bram-stoker</link>
+</image>
+
+<atom:link href="http://www.loyalbooks.com/book/dracula-by-bram-stoker/feed" rel="self" type="application/rss+xml" />
+
+<itunes:category text="Arts">
+<itunes:category text="Literature" />
+</itunes:category>
+
+<ttl>43,200</ttl>
+
+<item>
+<title><![CDATA[01 - Chapter 01]]></title>
+<itunes:author><![CDATA[Bram Stoker]]></itunes:author>
+<itunes:summary>More great books at LoyalBooks.com</itunes:summary>
+<description>More great books at LoyalBooks.com</description>
+<link>http://www.loyalbooks.com/book/dracula-by-bram-stoker</link>
+<enclosure url="http://www.archive.org/download/dracula_1006_librivox/dracula_01_stoker_64kb.mp3" length="15000000" type="audio/mpeg" />
+<guid>http://www.archive.org/download/dracula_1006_librivox/dracula_01_stoker_64kb.mp3</guid>
+<pubDate>Fri, 02 Jan 2026 00:00:00 +0000</pubDate>
+<itunes:duration>33:07</itunes:duration>
+</item>
+</channel>
+</rss>

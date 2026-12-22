@@ -1,9 +1,13 @@
 import abc
+import html
+import re
+import unicodedata
 from typing import Iterable, Optional
 
 import requests
 
 from audiobooker.base import AudioBook
+from audiobooker.exceptions import ScrappingError
 from audiobooker.utils import fuzzy_match, random_user_agent
 
 
@@ -20,6 +24,20 @@ def _book_key(book: AudioBook) -> str:
     return repr(book.external_ids or book.streams or book)
 
 
+def _words(text: str) -> list:
+    """The words of *text*, without case or accents, with ``Lisey's`` and ``J.K.`` as one word."""
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return re.findall(r"\w+", re.sub(r"['’.]", "", text.casefold()))
+
+
+def _matches(query: str, text: str) -> bool:
+    """True when each word of *query* is a word of *text*. A word of four or more
+    letters also matches the start of a longer word: ``king``, ``Kingdom``."""
+    wanted, words = _words(query), _words(text)
+    return bool(wanted) and all(
+        any(w == q or (len(q) > 3 and w.startswith(q)) for w in words) for q in wanted)
+
+
 class AudioBookSource:
     # Class-level default for backward compatibility — code that reads
     # ``AudioBookSource.session`` directly continues to work.
@@ -34,6 +52,31 @@ class AudioBookSource:
         """
         if session is not None:
             self.session = session
+
+    def _get(self, url: str, params: Optional[dict] = None):
+        """The answer to ``GET url``, or ``None`` when there is no such page.
+        Any other failure raises :class:`ScrappingError`."""
+        try:
+            resp = self.session.get(url, params=params, timeout=30)
+            if resp.status_code in (404, 410):
+                return None
+            resp.raise_for_status()
+        except Exception as exc:
+            raise ScrappingError(f"no answer from {url}: {exc}") from exc
+        return resp
+
+    def _sitemap_urls(self, url: str) -> Iterable[str]:
+        """The page URLs of a sitemap or of a sitemap index."""
+        resp = self._get(url)
+        text = resp.text if resp is not None else ""
+        if "<urlset" not in text and "<sitemapindex" not in text:
+            raise ScrappingError(f"{url} did not give a sitemap")
+        for loc in re.findall(r"<loc>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</loc>", text):
+            loc = html.unescape(loc)
+            if "<sitemapindex" in text:
+                yield from self._sitemap_urls(loc)
+            else:
+                yield loc
 
     @property
     def source_name(self) -> str:

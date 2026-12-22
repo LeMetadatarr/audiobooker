@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.scrappers.wordpress import WordPressSource
-from audiobooker.utils import get_soup, iter_sitemap_urls
+from audiobooker.utils import get_soup
 
 _SITEMAP = "https://darkerprojects.com/wp-sitemap-posts-post-1.xml"
 _BASE = "https://darkerprojects.com"
@@ -12,9 +12,9 @@ _BASE = "https://darkerprojects.com"
 class DarkerProjectsAudioBook:
     url: str
 
-    def parse_page(self):
-        soup = get_soup(self.url)
-        if not soup:
+    def parse_page(self, soup=None):
+        soup = soup or get_soup(self.url)
+        if not soup or not soup.find("h1", {"class": "entry-title"}):
             return None
 
         title_tag = soup.find("title")
@@ -54,35 +54,18 @@ class DarkerProjects(WordPressSource):
     base_url = _BASE
     site_authors = ("Darker Projects",)
 
-    def read_book(self, url):
-        return DarkerProjectsAudioBook(url=url).parse_page()
+    def read_book(self, url, soup):
+        return DarkerProjectsAudioBook(url=url).parse_page(soup)
 
     def iterate_popular(self):
         """Yield shows listed on the DarkerProjects front page."""
-        soup = get_soup(_BASE)
-        if not soup:
-            return
-        seen = set()
-        for a in soup.find_all("a", href=True):
-            href = str(a["href"])
-            if _BASE not in href or href in seen:
-                continue
-            path = href.replace(_BASE, "").strip("/")
-            if not path or "?" in path or "." in path:
-                continue
-            seen.add(href)
-            try:
-                book = DarkerProjectsAudioBook(url=href).parse_page()
-                if book and book.streams:
-                    yield self._tag(book)
-            except Exception:
-                continue
+        def posts():
+            for href in self._links():
+                path = href.replace(_BASE, "").strip("/")
+                if path and not ("?" in path or "." in path):
+                    yield href
+
+        yield from self._books(posts())
 
     def iterate_all(self):
-        for url in iter_sitemap_urls(_SITEMAP):
-            try:
-                book = DarkerProjectsAudioBook(url=url).parse_page()
-                if book:
-                    yield self._tag(book)
-            except Exception:
-                continue
+        yield from self._books(self._sitemap_urls(_SITEMAP))
