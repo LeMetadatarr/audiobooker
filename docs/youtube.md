@@ -183,3 +183,12 @@ streams. A downstream player must resolve them, for example with `yt-dlp`.
 
 ---
 [← Sources](sources.md) · [Home](README.md) · [Local Index →](index.md)
+
+## Requests
+
+`search` reads the listing once. It gives the title matches as it finds them,
+then the author matches, then the tag matches. YouTube pages a listing, so a
+search without a match reads every page of the channel.
+
+A listing that fails before its first video is asked again once, after two
+seconds. A second failure raises `ScrappingError`.
