@@ -94,7 +94,7 @@ CREATE INDEX IF NOT EXISTS idx_hash     ON books (hash);
 CREATE INDEX IF NOT EXISTS idx_source   ON books (source);
 CREATE INDEX IF NOT EXISTS idx_language ON books (language);
 
--- FTS5 content table — kept in sync via _fts_insert / _fts_delete helpers.
+-- FTS5 content table — kept in sync via _fts_rebuild / _fts_insert_ids.
 -- Columns mirror the four searchable text fields; rowid links to books.id.
 CREATE VIRTUAL TABLE IF NOT EXISTS books_fts USING fts5(
     title,
@@ -256,29 +256,21 @@ class BookIndex:
         total = 0
         for source in sources:
             name = source.__class__.__name__
-            # Delete existing books for this source and their FTS entries
-            ids = [r[0] for r in self._con.execute(
-                "SELECT id FROM books WHERE source = ?", (name,)
-            ).fetchall()]
-            if ids:
-                self._fts_delete_ids(ids)
-                self._con.execute("DELETE FROM books WHERE source = ?", (name,))
-
             count = 0
             t0 = time.monotonic()
+            # One transaction: a failure keeps the records of the last complete
+            # build, and the FTS index that goes with them.
             try:
+                self._con.execute("DELETE FROM books WHERE source = ?", (name,))
                 for book in source.iterate_all():
                     self._upsert(book)
                     count += 1
                     if progress and count % 50 == 0:
                         print(f"  {name}: {count} books…", end="\r", flush=True)
-            except Exception:
-                # keep the records of the last complete build
+                self._fts_rebuild()
+            except BaseException:
                 self._con.rollback()
                 raise
-            self._con.commit()
-            # Rebuild FTS for this source's rows
-            self._fts_rebuild()
             elapsed = time.monotonic() - t0
             if progress:
                 print(f"  {name}: {count} books indexed in {elapsed:.1f}s")
@@ -308,12 +300,10 @@ class BookIndex:
                     if row_id is not None:
                         new_ids.append(row_id)
                         count += 1
-            except Exception:
+                self._fts_insert_ids(new_ids)
+            except BaseException:
                 self._con.rollback()
                 raise
-            if new_ids:
-                self._con.commit()
-                self._fts_insert_ids(new_ids)
             elapsed = time.monotonic() - t0
             if progress:
                 print(f"  {name}: {count} new books in {elapsed:.1f}s")
@@ -367,26 +357,16 @@ class BookIndex:
     # ------------------------------------------------------------------
 
     def _fts_rebuild(self):
-        """Rebuild the entire FTS index from the books table."""
+        """Rebuild the entire FTS index from the books table, and commit."""
         self._con.execute("INSERT INTO books_fts(books_fts) VALUES('rebuild')")
         self._con.commit()
 
     def _fts_insert_ids(self, ids: List[int]):
-        """Insert specific book rows into FTS by their rowid."""
+        """Insert specific book rows into FTS by their rowid, and commit."""
         for row_id in ids:
             self._con.execute("""
                 INSERT INTO books_fts(rowid, title, authors_text, tags_text, narrator_text)
                 SELECT id, title, authors_text, tags_text, narrator_text
-                FROM books WHERE id = ?
-            """, (row_id,))
-        self._con.commit()
-
-    def _fts_delete_ids(self, ids: List[int]):
-        """Remove specific rows from FTS before deleting from main table."""
-        for row_id in ids:
-            self._con.execute("""
-                INSERT INTO books_fts(books_fts, rowid, title, authors_text, tags_text, narrator_text)
-                SELECT 'delete', id, title, authors_text, tags_text, narrator_text
                 FROM books WHERE id = ?
             """, (row_id,))
         self._con.commit()

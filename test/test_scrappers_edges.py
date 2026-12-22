@@ -212,7 +212,7 @@ class TestLibrivox(unittest.TestCase):
             calls["n"] += 1
             offset = params.get("offset", 0)
             if offset >= 60000:
-                return {"books": []}
+                return {}
             return {"books": [{"title": f"book{offset}", "sections": [],
                                "authors": [], "url_rss": ""}]}
 
