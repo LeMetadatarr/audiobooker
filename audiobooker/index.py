@@ -263,15 +263,19 @@ class BookIndex:
             if ids:
                 self._fts_delete_ids(ids)
                 self._con.execute("DELETE FROM books WHERE source = ?", (name,))
-            self._con.commit()
 
             count = 0
             t0 = time.monotonic()
-            for book in source.iterate_all():
-                self._upsert(book)
-                count += 1
-                if progress and count % 50 == 0:
-                    print(f"  {name}: {count} books…", end="\r", flush=True)
+            try:
+                for book in source.iterate_all():
+                    self._upsert(book)
+                    count += 1
+                    if progress and count % 50 == 0:
+                        print(f"  {name}: {count} books…", end="\r", flush=True)
+            except Exception:
+                # keep the records of the last complete build
+                self._con.rollback()
+                raise
             self._con.commit()
             # Rebuild FTS for this source's rows
             self._fts_rebuild()
@@ -298,11 +302,15 @@ class BookIndex:
             count = 0
             t0 = time.monotonic()
             new_ids = []
-            for book in source.iterate_all():
-                row_id = self._upsert_if_new(book)
-                if row_id is not None:
-                    new_ids.append(row_id)
-                    count += 1
+            try:
+                for book in source.iterate_all():
+                    row_id = self._upsert_if_new(book)
+                    if row_id is not None:
+                        new_ids.append(row_id)
+                        count += 1
+            except Exception:
+                self._con.rollback()
+                raise
             if new_ids:
                 self._con.commit()
                 self._fts_insert_ids(new_ids)

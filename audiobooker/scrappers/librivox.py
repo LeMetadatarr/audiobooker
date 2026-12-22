@@ -8,10 +8,12 @@ from audiobooker.base import (
     AudiobookNarrator,
     BookAuthor,
 )
+from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers import AudioBookSource
 from audiobooker.utils import normalize_name
 
 _API = "https://librivox.org/api/feed/audiobooks"
+_NOTHING_FOUND = {"error": "Audiobooks could not be found"}
 
 
 def _parse_playtime(playtime: str) -> int:
@@ -28,13 +30,12 @@ def _parse_playtime(playtime: str) -> int:
 def _api_get(params: dict, session=None) -> dict:
     """Query the LibriVox API.
 
-    LibriVox returns HTTP 500 for some parameter combinations (e.g.,
-    ``title=^X`` combined with ``author=Y``).  Treat any non-2xx response or
-    JSON-decode failure as an empty result rather than raising.
+    LibriVox answers 404 with an error body when nothing matches and when the
+    offset is past the end of the catalogue. That is an empty answer. Every
+    other failure raises :class:`ScrappingError`.
 
     ``session`` may be any ``requests.Session``-compatible object; when
-    ``None``, the class-level default on :class:`AudioBookSource` is used
-    (preserves prior behaviour).
+    ``None``, the class-level default on :class:`AudioBookSource` is used.
     """
     sess = session if session is not None else AudioBookSource.session
     try:
@@ -43,11 +44,14 @@ def _api_get(params: dict, session=None) -> dict:
             params={"extended": 1, "format": "json", "limit": 50, **params},
             timeout=30,
         )
-        if resp.status_code >= 400:
-            return {}
-        return resp.json()
-    except Exception:
+        data = resp.json()
+    except Exception as exc:
+        raise ScrappingError(f"LibriVox did not answer {params}: {exc}") from exc
+    if resp.status_code == 404 and data == _NOTHING_FOUND:
         return {}
+    if resp.status_code >= 400 or "books" not in data:
+        raise ScrappingError(f"LibriVox answered HTTP {resp.status_code} to {params}: {data}")
+    return data
 
 
 def _section_streams(rss_url: str, session=None) -> list:

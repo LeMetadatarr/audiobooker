@@ -37,6 +37,19 @@ from audiobooker.scrappers.librivox import Librivox
 `search_by_narrator` and genre-based `search_by_tag` use API parameters.
 `iterate_all()` pages through the full catalogue via the REST API.
 
+### Errors
+
+A request that fails raises `audiobooker.exceptions.ScrappingError`, with the
+original error as its cause: a timeout, a connection error, an HTTP error, or an
+answer that is not the API's JSON. The books that arrived before the error are
+already yielded. LibriVox answers HTTP 404 with `Audiobooks could not be found`
+when nothing matches and at the end of the catalogue. That answer is not an
+error.
+
+`BookIndex.build()` and `update()` pass the error on and keep the records of
+that source as they were. `audiobooker.search` logs a warning and returns the
+results of the other sources.
+
 ## LoyalBooks
 
 ```python
