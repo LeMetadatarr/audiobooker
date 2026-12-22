@@ -1,9 +1,13 @@
 import abc
+import html
+import re
+import unicodedata
 from typing import Iterable, Optional
 
 import requests
 
 from audiobooker.base import AudioBook
+from audiobooker.exceptions import ScrappingError
 from audiobooker.utils import fuzzy_match, random_user_agent
 
 
@@ -20,6 +24,73 @@ def _book_key(book: AudioBook) -> str:
     return repr(book.external_ids or book.streams or book)
 
 
+_ARTICLES = {"a", "an", "the"}
+
+
+def _tokens(text: str) -> list:
+    """``(word, is_initials)`` for the words of *text* in one form: without
+    case, accents or apostrophes, and ``&`` as ``and``. Single letters make one
+    word when each has a dot or a surname follows them, so that ``J. R. R.``,
+    ``J.R.R.`` and ``JRR`` are equal and ``Malcolm X: A Life`` keeps its
+    ``x`` and ``a``."""
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    text = re.sub(r"['’‘`]", "", text.casefold().replace("&", " and "))
+    found = list(re.finditer(r"[^\W_]+", text))
+    letter = [len(m.group()) == 1 and m.group().isalpha() for m in found]
+    # nothing but spaces and dots between a word and the next one
+    near = [bool(re.fullmatch(r"[\s.]*", text[a.end():b.start()])) for a, b in zip(found, found[1:])] + [False]
+    tokens, i = [], 0
+    while i < len(found):
+        if not letter[i]:
+            tokens.append((found[i].group(), False))
+            i += 1
+            continue
+        end = i + 1
+        while end < len(found) and letter[end] and near[end - 1]:
+            end += 1
+        run = found[i:end]
+        dotted = all(text[m.end():m.end() + 1] == "." for m in run)
+        if dotted or (near[end - 1] and end < len(found)):
+            tokens.append(("".join(m.group() for m in run), True))
+        else:
+            tokens += [(m.group(), True) for m in run]
+        i = end
+    return tokens
+
+
+def _words(text: str) -> list:
+    return [word for word, _ in _tokens(text)]
+
+
+def _wanted(query: str) -> list:
+    """The tokens of *query* that a text must have: all but a leading article
+    and ``and``, which a title can leave out."""
+    tokens = _tokens(query)
+    if len(tokens) > 1 and tokens[0][0] in _ARTICLES:
+        tokens = tokens[1:]
+    return [t for t in tokens if t[0] != "and"] or tokens
+
+
+def _matches(query: str, text: str) -> bool:
+    """True when each word of *query* is a word of *text*. A word of four or more
+    letters also matches the start of a longer word: ``king``, ``Kingdom``.
+    Initials also match first names when the next word follows them there."""
+    words = _words(text)
+    wanted = _wanted(query)
+
+    def has(n: int) -> bool:
+        q, initials = wanted[n]
+        if any(w == q or (len(q) > 3 and w.startswith(q)) for w in words):
+            return True
+        if not initials or n + 1 == len(wanted):
+            return False
+        surname = wanted[n + 1][0]
+        return any(words[i + len(q)].startswith(surname) and all(map(str.startswith, words[i:], q))
+                   for i in range(len(words) - len(q)))
+
+    return bool(wanted) and all(has(n) for n in range(len(wanted)))
+
+
 class AudioBookSource:
     # Class-level default for backward compatibility — code that reads
     # ``AudioBookSource.session`` directly continues to work.
@@ -34,6 +105,31 @@ class AudioBookSource:
         """
         if session is not None:
             self.session = session
+
+    def _get(self, url: str, params: Optional[dict] = None):
+        """The answer to ``GET url``, or ``None`` when there is no such page.
+        Any other failure raises :class:`ScrappingError`."""
+        try:
+            resp = self.session.get(url, params=params, timeout=30)
+            if resp.status_code in (404, 410):
+                return None
+            resp.raise_for_status()
+        except Exception as exc:
+            raise ScrappingError(f"no answer from {url}: {exc}") from exc
+        return resp
+
+    def _sitemap_urls(self, url: str) -> Iterable[str]:
+        """The page URLs of a sitemap or of a sitemap index."""
+        resp = self._get(url)
+        text = resp.text if resp is not None else ""
+        if "<urlset" not in text and "<sitemapindex" not in text:
+            raise ScrappingError(f"{url} did not give a sitemap")
+        for loc in re.findall(r"<loc>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</loc>", text):
+            loc = html.unescape(loc)
+            if "<sitemapindex" in text:
+                yield from self._sitemap_urls(loc)
+            else:
+                yield loc
 
     @property
     def source_name(self) -> str:
@@ -64,18 +160,19 @@ class AudioBookSource:
                 if fuzzy_match(query, full) or fuzzy_match(query, b.narrator.last_name):
                     yield self._tag(b)
 
+    def _by_author(self, query, book: AudioBook) -> bool:
+        # the last word of the query, typically the surname, must match
+        last = query.split()[-1]
+        for a in book.authors:
+            full = f"{a.first_name} {a.last_name}".strip()
+            if fuzzy_match(last, a.last_name) and (fuzzy_match(query, full) or fuzzy_match(query, a.last_name)):
+                return True
+        return False
+
     def search_by_author(self, query) -> Iterable[AudioBook]:
-        q_words = query.split()
-        q_last = q_words[-1]  # last token of the query is typically the surname
         for b in self.iterate_all():
-            for a in b.authors:
-                full = f"{a.first_name} {a.last_name}".strip()
-                # Always require the last token of the query to match the candidate last name
-                if not fuzzy_match(q_last, a.last_name):
-                    continue
-                if fuzzy_match(query, full) or fuzzy_match(query, a.last_name):
-                    yield self._tag(b)
-                    break
+            if self._by_author(query, b):
+                yield self._tag(b)
 
     def search_by_title(self, query) -> Iterable[AudioBook]:
         for b in self.iterate_all():

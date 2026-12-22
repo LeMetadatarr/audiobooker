@@ -1,8 +1,12 @@
 from dataclasses import dataclass
+from urllib.parse import urljoin
+
+from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, BookAuthor
+from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers import AudioBookSource
-from audiobooker.utils import get_soup
+from audiobooker.utils import get_soup, fuzzy_match
 
 _BASE = "https://www.audioanarchy.org"
 
@@ -20,8 +24,8 @@ class AudioAnarchyAudioBook:
         if self.tags is None:
             self.tags = ["Anarchy"]
 
-    def parse_page(self) -> AudioBook:
-        soup = get_soup(self.url)
+    def parse_page(self, soup=None) -> AudioBook:
+        soup = soup or get_soup(self.url)
         if not soup:
             return None
 
@@ -44,42 +48,50 @@ class AudioAnarchyAudioBook:
         )
 
 
-def _scrape_section(section_url, tags):
-    soup = get_soup(section_url)
-    if not soup:
-        return
-    # Ensure section_url ends with / so relative hrefs resolve correctly
-    base = section_url.rstrip("/") + "/"
-    for entry in soup.find_all("div", {"id": "album"}):
-        try:
-            a = entry.find("a")
-            img = entry.find("img")
-            if not a:
-                continue
-            href = a["href"].lstrip("/")
-            # Absolute URLs pass through; relative ones resolve against section base
-            if href.startswith("http"):
-                url = href
-            else:
-                url = base + href
-            book = AudioAnarchyAudioBook(
-                url=url,
-                image=_BASE + "/" + img["src"].lstrip("/") if img else "",
-                tags=tags,
-            ).parse_page()
-            if book:
-                yield book
-        except Exception:
-            continue
-
-
 class AudioAnarchy(AudioBookSource):
 
+    def _page(self, url):
+        """A page of the site, or ``None`` when there is no such page."""
+        resp = self._get(url)
+        if resp is None:
+            return None
+        soup = BeautifulSoup(resp.text, "html.parser")
+        if not soup.find("div", {"id": "frame"}):
+            raise ScrappingError(f"{url} did not give the expected page, maybe a bot challenge")
+        return soup
+
+    def _section(self, section_url, tags):
+        soup = self._page(section_url)
+        entries = soup.find_all("div", {"id": "album"}) if soup else []
+        if not entries:
+            raise ScrappingError(f"no albums found at {section_url}")
+        # Ensure section_url ends with / so relative hrefs resolve correctly
+        base = section_url.rstrip("/") + "/"
+        for entry in entries:
+            a, img = entry.find("a"), entry.find("img")
+            if not a:
+                continue
+            url = urljoin(base, a["href"].lstrip("/"))
+            page = self._page(url)
+            if page:
+                yield AudioAnarchyAudioBook(
+                    url=url,
+                    image=_BASE + "/" + img["src"].lstrip("/") if img else "",
+                    tags=tags,
+                ).parse_page(page)
+
     def iterate_all(self):
-        for b in _scrape_section(_BASE, ["Anarchy"]):
+        for b in self._section(_BASE, ["Anarchy"]):
             yield self._tag(b)
-        for b in _scrape_section(_BASE + "/radio/", ["Anarchy", "Radio Drama"]):
+        for b in self._section(_BASE + "/radio/", ["Anarchy", "Radio Drama"]):
             yield self._tag(b)
+
+    def search(self, query):
+        # one pass: the base search reads every page once for each field
+        for b in self.iterate_all():
+            if (fuzzy_match(query, b.title) or self._by_author(query, b)
+                    or any(fuzzy_match(query, t) for t in b.tags)):
+                yield b
 
     def iterate_popular(self):
         # Front page listing is already the curated catalogue

@@ -4,11 +4,11 @@ from unittest.mock import MagicMock, patch
 
 from bs4 import BeautifulSoup
 
-from audiobooker.exceptions import ParseErrorException
+from audiobooker.exceptions import ParseErrorException, ScrappingError
+from audiobooker.scrappers import AudioBookSource
 from audiobooker.scrappers.audioanarchy import (
     AudioAnarchy,
     AudioAnarchyAudioBook,
-    _scrape_section,
 )
 from audiobooker.scrappers.darkerprojects import (
     DarkerProjects,
@@ -49,30 +49,6 @@ class TestAudioAnarchy(unittest.TestCase):
         self.assertEqual(book.title, "My Book")
         self.assertTrue(book.streams)
 
-    def test_scrape_section_handles_none_soup(self):
-        with patch("audiobooker.scrappers.audioanarchy.get_soup",
-                   return_value=None):
-            self.assertEqual(list(_scrape_section("http://x", ["t"])), [])
-
-    def test_scrape_section_skips_no_anchor(self):
-        html = '<div id="album"><img src="i.jpg"/></div>'
-        with patch("audiobooker.scrappers.audioanarchy.get_soup",
-                   return_value=_soup(html)):
-            self.assertEqual(list(_scrape_section("http://x", ["t"])), [])
-
-    def test_scrape_section_absolute_href(self):
-        html = '<div id="album"><a href="http://elsewhere/book"></a></div>'
-        with patch("audiobooker.scrappers.audioanarchy.get_soup",
-                   return_value=_soup(html)), \
-             patch.object(AudioAnarchyAudioBook, "parse_page",
-                          return_value=None):
-            list(_scrape_section("http://x", ["t"]))
-
-    def test_iterate_all(self):
-        with patch("audiobooker.scrappers.audioanarchy._scrape_section",
-                   return_value=iter([])):
-            self.assertEqual(list(AudioAnarchy().iterate_all()), [])
-
     def test_iterate_popular_alias(self):
         src = AudioAnarchy()
         with patch.object(src, "iterate_all", return_value=iter([])):
@@ -85,35 +61,17 @@ class TestDarkerProjects(unittest.TestCase):
                    return_value=None):
             self.assertIsNone(DarkerProjectsAudioBook(url="x").parse_page())
 
-    def test_iterate_all_handles_no_soup(self):
-        with patch("audiobooker.scrappers.darkerprojects.get_soup",
-                   return_value=None):
-            self.assertEqual(list(DarkerProjects().iterate_all()), [])
-
-
 class TestGoldenAudioBooks(unittest.TestCase):
     def test_parse_returns_none_no_soup(self):
         with patch("audiobooker.scrappers.goldenaudiobooks.get_soup",
                    return_value=None):
             self.assertIsNone(GoldenAudioBooksAudioBook(url="x").parse_page())
 
-    def test_iterate_all_handles_no_soup(self):
-        with patch("audiobooker.scrappers.goldenaudiobooks.get_soup",
-                   return_value=None):
-            self.assertEqual(list(GoldenAudioBooks().iterate_all()), [])
-
-
 class TestHPTales(unittest.TestCase):
     def test_parse_returns_none(self):
         with patch("audiobooker.scrappers.hpaudiotales.get_soup",
                    return_value=None):
             self.assertIsNone(HPTalesAudioBook(url="x").parse_page())
-
-    def test_iterate_all_handles_no_soup(self):
-        with patch("audiobooker.scrappers.hpaudiotales.iter_sitemap_urls",
-                   return_value=iter([])):
-            self.assertEqual(list(HPTalesAudioBooks().iterate_all()), [])
-
 
 class TestStephenKing(unittest.TestCase):
     def test_parse_returns_none_no_soup(self):
@@ -155,31 +113,26 @@ class TestStephenKing(unittest.TestCase):
         self.assertEqual(b.narrator.last_name, "Fry")
         self.assertEqual(b.year, 1997)
 
-    def test_iterate_all_handles_no_streams_exception(self):
-        with patch("audiobooker.scrappers.stephenkingaudiobooks.iter_sitemap_urls",
-                   return_value=iter(["http://x"])), \
+    def test_a_post_without_streams_is_no_book(self):
+        src = StephenKingAudioBooks()
+        with patch.object(src, "_sitemap_urls", return_value=iter(["http://x"])), \
+             patch.object(src, "_page", return_value=_soup('<body class="single"></body>')), \
              patch.object(StephenKingAudioBook, "parse_page",
                           side_effect=ParseErrorException("no streams")):
-            self.assertEqual(list(StephenKingAudioBooks().iterate_all()), [])
-
-    def test_parse_page_pagination_classmethod_no_soup(self):
-        with patch("audiobooker.scrappers.stephenkingaudiobooks.get_soup",
-                   return_value=None):
-            self.assertEqual(
-                list(StephenKingAudioBooks._parse_page(url="http://x")),
-                [],
-            )
+            self.assertEqual(list(src.iterate_all()), [])
 
 
 class TestLoyalBooks(unittest.TestCase):
     def test_calc_runtime_invalid_returns_zero(self):
         self.assertEqual(calc_runtime({"itunes_duration": "abc"}), 0)
 
+    @patch.object(AudioBookSource, "_get", MagicMock())
     def test_from_rss_no_chapters(self):
         with patch("audiobooker.scrappers.loyalbooks.feedparser.parse",
-                   return_value={"feed": {}, "entries": []}):
+                   return_value={"feed": {"title": "B"}, "entries": []}):
             self.assertEqual(list(from_rss("http://x")), [])
 
+    @patch.object(AudioBookSource, "_get", MagicMock())
     def test_from_rss_yields_book(self):
         feed = {
             "feed": {"title": "B", "language": "en", "summary": "d",
@@ -200,6 +153,7 @@ class TestLoyalBooks(unittest.TestCase):
         self.assertEqual(books[0].title, "B")
         self.assertEqual(len(books[0].authors), 1)
 
+    @patch.object(AudioBookSource, "_get", MagicMock())
     def test_from_rss_calc_runtime_exception(self):
         # Provide an entry with an authors field that triggers no exception,
         # but force calc_runtime to fail by passing bad iterable.
@@ -214,6 +168,13 @@ class TestLoyalBooks(unittest.TestCase):
         # chap_runtime fell back to 0 — but a chapter was still appended
         self.assertEqual(len(books), 1)
 
+    @patch.object(AudioBookSource, "_get", MagicMock())
+    def test_from_rss_of_no_feed_raises(self):
+        with patch("audiobooker.scrappers.loyalbooks.feedparser.parse",
+                   return_value={"feed": {}, "entries": []}):
+            with self.assertRaises(ScrappingError):
+                list(from_rss("http://x"))
+
     def test_search_by_narrator_empty(self):
         self.assertEqual(list(LoyalBooks().search_by_narrator("any")), [])
 
@@ -222,54 +183,15 @@ class TestLoyalBooks(unittest.TestCase):
         self.assertEqual(list(LoyalBooks().search_by_tag("ZZZNOMATCH")), [])
 
     def test_search_by_tag_with_match(self):
-        # 'Horror' matches 'Horror_and_Supernatural_Fiction'
-        with patch("audiobooker.scrappers.loyalbooks.get_soup",
-                   return_value=_soup(
-                       '<a href="/book/dracula"></a>'
-                       '<a href="http://www.loyalbooks.com/book/dracula"></a>'
-                       '<a href="/other"></a>'
-                   )), \
+        # 'Mystery' is a genre of the site
+        page = MagicMock(text='<a href="/book/dracula"></a>'
+                              '<a href="http://www.loyalbooks.com/book/dracula"></a>'
+                              '<a href="/other"></a>')
+        with patch.object(AudioBookSource, "_get", return_value=page), \
              patch("audiobooker.scrappers.loyalbooks.from_rss",
                    return_value=iter([])) as from_rss_mock:
-            list(LoyalBooks().search_by_tag("Horror"))
+            list(LoyalBooks().search_by_tag("Mystery"))
         self.assertGreaterEqual(from_rss_mock.call_count, 1)
-
-    def test_search_by_tag_handles_rss_exception(self):
-        with patch("audiobooker.scrappers.loyalbooks.get_soup",
-                   return_value=_soup('<a href="/book/x"></a>')), \
-             patch("audiobooker.scrappers.loyalbooks.from_rss",
-                   side_effect=Exception("rss bad")):
-            self.assertEqual(list(LoyalBooks().search_by_tag("Horror")), [])
-
-    def test_search_by_tag_no_soup(self):
-        with patch("audiobooker.scrappers.loyalbooks.get_soup",
-                   return_value=None):
-            self.assertEqual(list(LoyalBooks().search_by_tag("Horror")), [])
-
-    def test_iterate_popular_no_soup(self):
-        with patch("audiobooker.scrappers.loyalbooks.get_soup",
-                   return_value=None):
-            self.assertEqual(list(LoyalBooks().iterate_popular()), [])
-
-    def test_iterate_popular_handles_rss_exception(self):
-        with patch("audiobooker.scrappers.loyalbooks.get_soup",
-                   return_value=_soup('<a href="/book/x"></a>')), \
-             patch("audiobooker.scrappers.loyalbooks.from_rss",
-                   side_effect=Exception("bad")):
-            self.assertEqual(list(LoyalBooks().iterate_popular()), [])
-
-    def test_iterate_all_handles_exception(self):
-        with patch("audiobooker.scrappers.loyalbooks.iter_sitemap_urls",
-                   return_value=iter(["http://x/book/y"])), \
-             patch("audiobooker.scrappers.loyalbooks.from_rss",
-                   side_effect=Exception("bad")):
-            self.assertEqual(list(LoyalBooks().iterate_all()), [])
-
-    def test_search_skips_non_book_urls(self):
-        with patch("audiobooker.scrappers.loyalbooks.iter_sitemap_urls",
-                   return_value=iter(["http://x/notabook",
-                                      "http://x/book/zzznotmatching"])):
-            self.assertEqual(list(LoyalBooks().search("randomnotmatching")), [])
 
 
 class TestLibrivox(unittest.TestCase):

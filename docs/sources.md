@@ -17,8 +17,15 @@ source.iterate_by_author(author)
 source.iterate_by_tag(tag)
 ```
 
-All methods return lazy iterables of `AudioBook`. Network errors and parse
-failures are swallowed per-item so a single bad page never aborts a run.
+All methods return lazy iterables of `AudioBook`.
+
+## Errors
+
+A page that fails raises `audiobooker.exceptions.ScrappingError`: a timeout, a
+connection error, an HTTP error, or an answer that is not the expected page,
+such as a bot challenge with status 200. The books that arrived before the error
+are already yielded. So a listing never leaves out a book without an error. A
+page that does not exist (HTTP 404 or 410) and a page without audio are no book.
 
 ## Librivox
 
@@ -56,18 +63,14 @@ gives nothing.
 
 The streams and chapters of a book come from the `sections` of the API answer.
 
-### Errors
+### API errors
 
-A request that fails raises `audiobooker.exceptions.ScrappingError`, with the
-original error as its cause: a timeout, a connection error, an HTTP error, or an
-answer that is not the API's JSON. The books that arrived before the error are
-already yielded. LibriVox answers HTTP 404 with `Audiobooks could not be found`
-when nothing matches and at the end of the catalogue. That answer is not an
-error.
+LibriVox answers HTTP 404 with `Audiobooks could not be found` when nothing
+matches and at the end of the catalogue. That answer is not an error.
 
-`BookIndex.build()` and `update()` pass the error on and keep the records of
-that source as they were. `audiobooker.search` logs a warning and returns the
-results of the other sources.
+`BookIndex.build()` and `update()` pass an error of any source on and keep the
+records of that source as they were. `audiobooker.search` logs a warning and
+returns the results of the other sources.
 
 ## LoyalBooks
 
@@ -77,12 +80,18 @@ from audiobooker.scrappers.loyalbooks import LoyalBooks
 
 - **Site:** loyalbooks.com
 - **Catalogue:** ~3 500 books
-- **Native search:** title/author via sitemap scan, tag via genre pages
-- **Genres:** 41 (see README for full list)
+- **Native search:** none. The sitemap is matched by words
+- **Genres:** the genre pages that the front page links to
 - **Streams:** MP3 URLs from RSS feed per book
 
-`search_by_tag` fetches the genre page directly instead of scanning the full
-catalogue, which is fast for genre queries. `iterate_popular()` scrapes the front page.
+`search`, `search_by_title` and `search_by_author` read the sitemap and then the
+feeds of the hits only, four at a time. First come the books whose address and
+title have each word of the query. Then come the books whose address, title or
+author is near the query, the nearest first, so a misspelled name is found. When
+the caller stops, the search waits for the feed reads in progress.
+
+`search_by_tag` reads the genre pages that match the tag. `iterate_popular()`
+scrapes the front page and gives each book once.
 
 ## StephenKingAudioBooks
 
@@ -92,11 +101,8 @@ from audiobooker.scrappers.stephenkingaudiobooks import StephenKingAudioBooks
 
 - **Site:** stephenkingaudiobooks.com
 - **Catalogue:** ~113 books (Stephen King titles only)
-- **Native search:** full-text site search for title/author queries
+- **Native search:** the WordPress search of the site
 - **Streams:** direct audio links or external embeds
-
-Results from native search are post-filtered with `fuzzy_match` to avoid false
-positives from the site's loose search engine.
 
 ## GoldenAudioBooks
 
@@ -104,14 +110,13 @@ positives from the site's loose search engine.
 from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
 ```
 
-- **Site:** goldenaudiobook.co
+- **Site:** goldenaudiobooks.com
 - **Catalogue:** ~6 500 books (discovered via sitemap)
-- **Native search:** linear scan via sitemap
+- **Native search:** the WordPress search of the site
 - **Streams:** audio links scraped per book page
 
-Uses the full sitemap index (`post-sitemap` entries) to enumerate all books,
-giving ~6 500 titles vs the ~450 from hand-picked sitemap URLs.
-`iterate_popular()` scrapes the front page.
+`iterate_all()` reads the sitemap index. `iterate_popular()` scrapes the front
+page.
 
 ## AudioAnarchy
 
@@ -136,7 +141,7 @@ from audiobooker.scrappers.darkerprojects import DarkerProjects
 - **Site:** darkerprojects.com
 - **Catalogue:** ~244 episodes
 - **Genre:** Audio Drama (original productions)
-- **Native search:** linear scan via sitemap
+- **Native search:** the WordPress search of the site
 
 `iterate_popular()` scrapes the front page featured shows.
 
@@ -149,7 +154,35 @@ from audiobooker.scrappers.hpaudiotales import HPTalesAudioBooks
 - **Site:** hpaudiotales.com
 - **Catalogue:** ~20 books
 - **Genre:** Harry Potter fan recordings
-- **Native search:** linear scan via sitemap
+- **Native search:** the WordPress search of the site
+
+## WordPress search
+
+`GoldenAudioBooks`, `HPTalesAudioBooks`, `DarkerProjects` and
+`StephenKingAudioBooks` run on WordPress. `search`, `search_by_title` and
+`search_by_author` ask the site with `?s=` and read the book pages of its
+results only. Later results pages are read when the caller asks for more books.
+
+The site gets the words of the query without signs, because signs make its
+search find nothing. When no post title matches, it gets the two longest words,
+and then each of them alone. The names of the authors of the source are not among
+those words.
+
+`search` and `search_by_title` first read a book page only when the post title
+and the authors of the source have each word of the query. A word of four or
+more letters also matches the start of a longer word. Case, accents, apostrophes
+and a leading article do not count, `&` is `and`, initials are equal with or
+without dots and spaces, and an initial before a surname matches a first name.
+
+The site finds no misspelled name. So after these books, the search reads the
+other books and yields those whose title, author or tag is near the query. A
+caller that takes the first hits only does not pay for this. A caller that takes
+every hit, or a query that the site does not know, reads the whole catalogue.
+`StephenKingAudioBooks` lists no book beyond the results of the site for the
+query as written. `search_by_narrator` and `search_by_tag` read the whole
+catalogue.
+
+`AudioAnarchy.search` reads each page once.
 
 ## Shared HTTP session
 
