@@ -7,11 +7,12 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 
 from audiobooker.base import AudioBook, BookAuthor
+from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers import AudioBookSource
 from audiobooker.utils import fuzzy_match
 
 try:
-    from tutubo.models import Channel as _YTChannel, Playlist as _YTPlaylist
+    from tutubo import Channel as _YTChannel, Playlist as _YTPlaylist
     _TUTUBO_AVAILABLE = True
 except ImportError:
     _TUTUBO_AVAILABLE = False
@@ -25,135 +26,35 @@ def _require_tutubo():
         )
 
 
-def _length_to_seconds(s: str) -> int:
-    if not s:
-        return 0
-    parts = s.split(":")
+def _iter_videos(listing, url: str):
+    """Yield the videos of a tutubo ``Channel`` or ``Playlist`` as plain dicts.
+
+    A listing that fails raises :class:`ScrappingError`, and so does one that
+    holds no video with a title.
+    """
+    titled = False
     try:
-        if len(parts) == 2:
-            return int(parts[0]) * 60 + int(parts[1])
-        if len(parts) == 3:
-            return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
-    except ValueError:
-        pass
-    return 0
-
-
-def _parse_video_item(item: dict) -> Optional[dict]:
-    """Parse a richItemRenderer dict into a plain dict, handling both
-    the old videoRenderer and the new lockupViewModel layouts."""
-    ri = item.get("richItemRenderer", {})
-    content = ri.get("content", {})
-
-    # Old layout
-    vr = content.get("videoRenderer", {})
-    if vr:
-        vid_id = vr.get("videoId", "")
-        title = vr.get("title", {}).get("runs", [{}])[0].get("text", "")
-        length_str = vr.get("lengthText", {}).get("simpleText", "")
-        thumb = vr.get("thumbnail", {}).get("thumbnails", [{}])[-1].get("url", "")
-        desc = vr.get("descriptionSnippet", {}).get("runs", [{}])[0].get("text", "")
-        if vid_id and title:
-            return {"id": vid_id, "title": title, "length": length_str,
-                    "thumb": thumb, "desc": desc}
-        return None
-
-    # New layout (lockupViewModel)
-    lvm = content.get("lockupViewModel", {})
-    if lvm:
-        title = (lvm.get("metadata", {})
-                    .get("lockupMetadataViewModel", {})
-                    .get("title", {})
-                    .get("content", ""))
-        sources = (lvm.get("contentImage", {})
-                      .get("thumbnailViewModel", {})
-                      .get("image", {})
-                      .get("sources", []))
-        thumb = sources[-1]["url"] if sources else ""
-        m = re.search(r"/vi/([^/]+)/", thumb)
-        vid_id = m.group(1) if m else ""
-        # duration from bottom overlay badge
-        length_str = ""
-        overlays = (lvm.get("contentImage", {})
-                       .get("thumbnailViewModel", {})
-                       .get("overlays", []))
-        for overlay in overlays:
-            for badge in overlay.get("thumbnailBottomOverlayViewModel", {}).get("badges", []):
-                t = badge.get("thumbnailBadgeViewModel", {}).get("text", "")
-                if ":" in t:
-                    length_str = t
-                    break
-        if vid_id and title:
-            return {"id": vid_id, "title": title, "length": length_str,
-                    "thumb": thumb, "desc": ""}
-        return None
-
-    return None
+        for video in listing(url).videos:
+            if not video.title:
+                continue
+            titled = True
+            yield {"id": video.video_id, "title": video.title,
+                   "runtime": video.duration_seconds or 0,
+                   "thumb": video.thumbnail_url, "desc": video.description}
+    except Exception as exc:
+        raise ScrappingError(f"YouTube listing failed for {url}: {exc}") from exc
+    if not titled:
+        raise ScrappingError(f"No video with a title at {url}")
 
 
 def _iter_channel_videos(channel_url: str):
-    """Yield raw video dicts from a YouTube channel page (first page only)."""
     _require_tutubo()
-    ch = _YTChannel(channel_url)
-    data = ch.initial_data
-    # walk tabs and take the first richGridRenderer we find
-    tabs = (data.get("contents", {})
-                .get("twoColumnBrowseResultsRenderer", {})
-                .get("tabs", []))
-    for tab in tabs:
-        tr = tab.get("tabRenderer", {})
-        rgr = tr.get("content", {}).get("richGridRenderer", {})
-        if not rgr:
-            continue
-        for item in rgr.get("contents", []):
-            result = _parse_video_item(item)
-            if result:
-                yield result
-        break
-
-
-def _parse_playlist_video(item: dict) -> Optional[dict]:
-    """Parse a playlistVideoRenderer item into a plain dict."""
-    pvr = item.get("playlistVideoRenderer", {})
-    if not pvr:
-        return None
-    vid_id = pvr.get("videoId", "")
-    title = pvr.get("title", {}).get("runs", [{}])[0].get("text", "")
-    length_str = pvr.get("lengthText", {}).get("simpleText", "")
-    thumbs = pvr.get("thumbnail", {}).get("thumbnails", [{}])
-    thumb = thumbs[-1].get("url", "") if thumbs else ""
-    if vid_id and title:
-        return {"id": vid_id, "title": title, "length": length_str,
-                "thumb": thumb, "desc": ""}
-    return None
+    return _iter_videos(_YTChannel, channel_url)
 
 
 def _iter_playlist_videos(playlist_url: str):
-    """Yield raw video dicts from a YouTube playlist (via tutubo.Playlist)."""
     _require_tutubo()
-    try:
-        data = _YTPlaylist(playlist_url).initial_data
-    except Exception:
-        return
-
-    tabs = (data.get("contents", {})
-                .get("twoColumnBrowseResultsRenderer", {})
-                .get("tabs", []))
-    for tab in tabs:
-        tr = tab.get("tabRenderer", {})
-        slr = tr.get("content", {}).get("sectionListRenderer", {})
-        if not slr:
-            continue
-        for section in slr.get("contents", []):
-            isr = section.get("itemSectionRenderer", {})
-            for inner in isr.get("contents", []):
-                pvlr = inner.get("playlistVideoListRenderer", {})
-                if pvlr:
-                    for item in pvlr.get("contents", []):
-                        result = _parse_playlist_video(item)
-                        if result:
-                            yield result
-                    return
+    return _iter_videos(_YTPlaylist, playlist_url)
 
 
 # ---------------------------------------------------------------------------
@@ -308,7 +209,7 @@ def _video_to_book(v: dict, authors: List[BookAuthor], tags: List[str],
         tags=resolved_tags,
         language=language,
         year=year,
-        runtime=_length_to_seconds(v.get("length", "")),
+        runtime=v.get("runtime", 0),
     )
 
 
@@ -406,7 +307,7 @@ class YoutubeChannelSource(_YtSourceMixin):
 
     def iterate_all(self):
         for v in _iter_channel_videos(self.channel_url):
-            if _length_to_seconds(v.get("length", "")) < self.min_runtime:
+            if v.get("runtime", 0) < self.min_runtime:
                 continue
             book = self._make_book(v)
             if self._title_blocked(book.title):
@@ -446,7 +347,7 @@ class YoutubePlaylistSource(_YtSourceMixin):
 
     def iterate_all(self):
         for v in _iter_playlist_videos(self.playlist_url):
-            if _length_to_seconds(v.get("length", "")) < self.min_runtime:
+            if v.get("runtime", 0) < self.min_runtime:
                 continue
             book = self._make_book(v)
             if self._title_blocked(book.title):
