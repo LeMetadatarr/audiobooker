@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.2a1](https://github.com/LeMetadatarr/audiobooker/tree/0.9.2a1) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.1a2...0.9.2a1)
+
+**Merged pull requests:**
+
+- fix: list YouTube books with tutubo 4 [\#39](https://github.com/LeMetadatarr/audiobooker/pull/39) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.9.1a2](https://github.com/LeMetadatarr/audiobooker/tree/0.9.1a2) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.1a1...0.9.1a2)
