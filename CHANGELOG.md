@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.4a1](https://github.com/LeMetadatarr/audiobooker/tree/0.9.4a1) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.3a1...0.9.4a1)
+
+**Merged pull requests:**
+
+- fix: read a YouTube listing once for a search [\#41](https://github.com/LeMetadatarr/audiobooker/pull/41) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.9.3a1](https://github.com/LeMetadatarr/audiobooker/tree/0.9.3a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.2a1...0.9.3a1)
