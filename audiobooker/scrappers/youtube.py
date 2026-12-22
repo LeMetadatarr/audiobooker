@@ -283,6 +283,10 @@ class _YtSourceMixin(AudioBookSource):
         source that every book can carry."""
         return (b for b in self.iterate_all() if match(b))
 
+    def _search_first(self, query, configured) -> bool:
+        """True when :meth:`_hits` gives its best books first, in its own order."""
+        return False
+
     @staticmethod
     def _names(people) -> List[str]:
         return [name for p in people if p
@@ -308,7 +312,12 @@ class _YtSourceMixin(AudioBookSource):
             return (fuzzy_match(query, book.title) or self._matches_author(query, book)
                     or self._matches_tag(query, book))
 
-        for b in self._hits(query, match, self._names(self.authors) + self.tags):
+        configured = self._names(self.authors) + self.tags
+        hits = self._hits(query, match, configured)
+        if self._search_first(query, configured):
+            yield from hits
+            return
+        for b in hits:
             if fuzzy_match(query, b.title):
                 yield b
             elif self._matches_author(query, b):
@@ -372,12 +381,23 @@ class YoutubeChannelSource(_YtSourceMixin):
     def _videos(self):
         return _iter_channel_videos(self.channel_url)
 
+    def _search_first(self, query, configured) -> bool:
+        return any(fuzzy_match(query, value) for value in configured)
+
     def _hits(self, query, match, configured=()):
-        """Ask the search of the channel. A query that matches a configured
-        value can match any book, so it reads the listing."""
-        if any(fuzzy_match(query, value) for value in configured):
-            yield from super()._hits(query, match)
-            return
+        """The hits of the search of the channel. A query that matches a
+        configured value can match any book, so the rest of the listing
+        follows."""
+        found = set()
+        for book in self._search_hits(query, match):
+            found.add(book.streams[0])
+            yield book
+        if self._search_first(query, configured):
+            for book in super()._hits(query, match):
+                if book.streams[0] not in found:
+                    yield book
+
+    def _search_hits(self, query, match):
         misses = 0
         for v in _iter_search_videos(self.channel_url, query):
             book = self._book(v)

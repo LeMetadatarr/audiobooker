@@ -192,10 +192,12 @@ YouTube picks the candidates, so a misspelled query can find nothing. The books
 of a search are the same as those of `iterate_all`.
 
 A query that matches a configured author, tag or narrator of the source can
-match any book. Such a search reads the whole listing, and so does each search
-on a playlist source.
+match any book. Such a search gives the hits of the channel search first, then
+the other matches of the listing, each book once. A caller that stops at the
+first hits of the channel search does not read the listing.
 
-`search` gives the title matches as it finds them, then the author matches, then
+A search on a playlist source reads the whole listing. There, and on a channel
+for a query that matches no configured value, `search` gives the title matches as it finds them, then the author matches, then
 the tag matches.
 
 A listing or search that fails before its first video is asked again once, after
