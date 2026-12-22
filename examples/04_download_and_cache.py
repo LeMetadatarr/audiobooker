@@ -10,7 +10,7 @@ from audiobooker.cache import download, is_cached, cached_paths
 
 # Find a short book to keep download time reasonable
 book = None
-for candidate in Librivox().search_by_tag("short works"):
+for candidate in Librivox().search_by_author("Poe"):
     if candidate.streams and 0 < candidate.runtime < 3600:
         book = candidate
         break

@@ -1,6 +1,7 @@
-from typing import Iterable
-
-import feedparser
+import re
+import unicodedata
+from itertools import groupby
+from typing import Iterable, List
 
 from audiobooker.base import (
     AudioBook,
@@ -8,10 +9,13 @@ from audiobooker.base import (
     AudiobookNarrator,
     BookAuthor,
 )
+from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers import AudioBookSource
 from audiobooker.utils import normalize_name
 
 _API = "https://librivox.org/api/feed/audiobooks"
+_NOTHING_FOUND = {"error": "Audiobooks could not be found"}
+_ARTICLE = re.compile(r"^(?:the|a|an)\s+(?=\S)", re.IGNORECASE)
 
 
 def _parse_playtime(playtime: str) -> int:
@@ -28,13 +32,13 @@ def _parse_playtime(playtime: str) -> int:
 def _api_get(params: dict, session=None) -> dict:
     """Query the LibriVox API.
 
-    LibriVox returns HTTP 500 for some parameter combinations (e.g.,
-    ``title=^X`` combined with ``author=Y``).  Treat any non-2xx response or
-    JSON-decode failure as an empty result rather than raising.
+    LibriVox answers 404 with an error body when nothing matches and when the
+    offset is past the end of the catalogue. That is an empty answer. Any other
+    answer without a list of books raises :class:`ScrappingError`, because an
+    empty one reads as the end of the catalogue.
 
     ``session`` may be any ``requests.Session``-compatible object; when
-    ``None``, the class-level default on :class:`AudioBookSource` is used
-    (preserves prior behaviour).
+    ``None``, the class-level default on :class:`AudioBookSource` is used.
     """
     sess = session if session is not None else AudioBookSource.session
     try:
@@ -43,53 +47,65 @@ def _api_get(params: dict, session=None) -> dict:
             params={"extended": 1, "format": "json", "limit": 50, **params},
             timeout=30,
         )
-        if resp.status_code >= 400:
-            return {}
-        return resp.json()
-    except Exception:
+        data = resp.json()
+    except Exception as exc:
+        raise ScrappingError(f"LibriVox did not answer {params}: {exc}") from exc
+    if resp.status_code == 404 and data == _NOTHING_FOUND:
         return {}
+    books = data.get("books") if isinstance(data, dict) else None
+    if resp.status_code >= 400 or not isinstance(books, list) or not books:
+        raise ScrappingError(
+            f"LibriVox answered HTTP {resp.status_code} to {params}: {str(data)[:200]}")
+    return data
 
 
-def _section_streams(rss_url: str, session=None) -> list:
-    # Fetch the RSS body through the injected session so the configured
-    # transport (proxy, cookies, custom TLS / curl_cffi) applies, then parse
-    # the bytes locally — ``feedparser.parse`` accepts a raw response body.
-    sess = session if session is not None else AudioBookSource.session
+def _words(text: str) -> List[str]:
+    """The words of ``text`` in lower case, without accents."""
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return re.findall(r"\w+", text.casefold())
+
+
+def _join_initials(words: List[str]) -> List[str]:
+    """``["h", "g", "wells"]`` gives ``["hg", "wells"]``."""
+    joined: List[str] = []
+    for initials, run in groupby(words, key=lambda w: len(w) == 1):
+        joined += ["".join(run)] if initials else run
+    return joined
+
+
+def _written_by(book: AudioBook, words: List[str]) -> bool:
+    """True when the name of one author of ``book`` holds all of ``words``."""
+    for author in book.authors:
+        name = _words(f"{author.first_name} {author.last_name}")
+        known = {*name, *_join_initials(name)}
+        if known.issuperset(words) or known.issuperset(_join_initials(words)):
+            return True
+    return False
+
+
+def _build_book(k: dict) -> AudioBook:
+    """Convert one LibriVox API record, or raise :class:`ScrappingError`."""
     try:
-        resp = sess.get(rss_url, timeout=30)
-        resp.raise_for_status()
-    except Exception:
-        return []
-    rss = feedparser.parse(resp.content)
-    return [
-        e["media_content"][0]["url"]
-        for e in rss.get("entries", [])
-        if e.get("media_content")
-    ]
+        return _parse_book(k)
+    except Exception as exc:
+        ident = k.get("id") if isinstance(k, dict) else None
+        raise ScrappingError(f"LibriVox book {ident} is malformed: {exc!r}") from exc
 
 
-def _build_book(k: dict, session=None) -> AudioBook:
-    """Convert one LibriVox API record into a single typed ``AudioBook``."""
-    rss_streams = _section_streams(k["url_rss"], session=session)
-
+def _parse_book(k: dict) -> AudioBook:
     chapters: list = []
     narrators: list = []
     seen_readers: set = set()
     offset = 0.0
 
-    for idx, s in enumerate(k.get("sections", [])):
+    for s in k.get("sections", []):
         playtime = _parse_playtime(s.get("playtime", "0"))
-        stream = (
-            rss_streams[idx]
-            if idx < len(rss_streams)
-            else s.get("listen_url", "")
-        )
         chapters.append(
             AudioBookChapter(
                 title=s.get("title", ""),
                 offset=offset,
                 runtime=float(playtime),
-                stream=stream,
+                stream=s.get("listen_url", ""),
             )
         )
         offset += playtime
@@ -120,8 +136,8 @@ def _build_book(k: dict, session=None) -> AudioBook:
         genres=list(genres),
         authors=[
             BookAuthor(
-                first_name=a.get("first_name", ""),
-                last_name=a.get("last_name", ""),
+                first_name=a.get("first_name") or "",
+                last_name=a.get("last_name") or "",
             )
             for a in k.get("authors") or []
         ],
@@ -140,6 +156,10 @@ def _build_book(k: dict, session=None) -> AudioBook:
 
 class Librivox(AudioBookSource):
 
+    def _ask(self, params: dict) -> List[AudioBook]:
+        records = _api_get(params, session=self.session).get("books", [])
+        return [self._tag(_build_book(k)) for k in records]
+
     def iterate_all(self, offset=0, max_offset=100000) -> Iterable[AudioBook]:
         # Iterative, not recursive: max_offset=100000 at a page size of 50
         # is 2000 pages, which would blow Python's default recursion limit
@@ -148,24 +168,55 @@ class Librivox(AudioBookSource):
             data = _api_get({"offset": offset}, session=self.session)
             books = data.get("books", [])
             for k in books:
-                yield self._tag(_build_book(k, session=self.session))
+                yield self._tag(_build_book(k))
             offset += 50
             if offset > max_offset or not books:
                 break
 
     def search_by_author(self, query) -> Iterable[AudioBook]:
-        for k in _api_get({"author": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """Books of an author.
+
+        ``author=`` matches a last name. When the full query finds no author,
+        its last word is asked for, and the books whose author has all the
+        words of the query are kept. Accents and the dots and spaces between
+        initials make no difference.
+        """
+        query = query.strip()
+        words = _words(query)
+        if not words:
+            return
+        books = self._ask({"author": query})
+        last = query.split()[-1]
+        if not books and last != query:
+            books = [b for b in self._ask({"author": last}) if _written_by(b, words)]
+        yield from books
 
     def search_by_narrator(self, query) -> Iterable[AudioBook]:
-        for k in _api_get({"reader": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """No books: the API ignores ``reader=``."""
+        return iter(())
 
     def search_by_tag(self, query) -> Iterable[AudioBook]:
-        for k in _api_get({"tag": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """No books: the API ignores ``tag=``."""
+        return iter(())
 
     def search_by_title(self, query) -> Iterable[AudioBook]:
-        # Librivox's title= param returns 404; use the generic search= param
-        for k in _api_get({"search": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """Books with this title, then books whose title starts with it.
+
+        The API ignores ``search=``. ``title=X`` matches a whole title and
+        ``title=^X`` the start of one. LibriVox titles carry no leading
+        English article, so it is dropped; the query as written is tried when
+        that finds nothing.
+        """
+        query = query.strip().replace("\u2019", "'")
+        if not query:
+            return
+        seen = set()
+        for title in dict.fromkeys([_ARTICLE.sub("", query), query]):
+            for pattern in (title, "^" + title):
+                for book in self._ask({"title": pattern}):
+                    ident = book.external_ids.get("librivox_id")
+                    if ident is None or ident not in seen:
+                        seen.add(ident)
+                        yield book
+            if seen:
+                return
