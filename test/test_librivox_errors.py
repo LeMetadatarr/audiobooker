@@ -65,7 +65,7 @@ def test_a_failed_page_raises_after_the_books_before_it(failure):
         assert error.value.__cause__ is failure
 
 
-@pytest.mark.parametrize("method", ["search_by_title", "search_by_author", "search_by_tag", "search_by_narrator"])
+@pytest.mark.parametrize("method", ["search_by_title", "search_by_author"])
 def test_a_failed_search_raises(method):
     with pytest.raises(ScrappingError):
         list(getattr(_source(requests.Timeout()), method)("x"))

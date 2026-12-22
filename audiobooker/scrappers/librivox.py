@@ -1,8 +1,6 @@
 import re
 from typing import Iterable
 
-import feedparser
-
 from audiobooker.base import (
     AudioBook,
     AudioBookChapter,
@@ -56,46 +54,31 @@ def _api_get(params: dict, session=None) -> dict:
     return data
 
 
-def _section_streams(rss_url: str, session=None) -> list:
-    # Fetch the RSS body through the injected session so the configured
-    # transport (proxy, cookies, custom TLS / curl_cffi) applies, then parse
-    # the bytes locally — ``feedparser.parse`` accepts a raw response body.
-    sess = session if session is not None else AudioBookSource.session
-    try:
-        resp = sess.get(rss_url, timeout=30)
-        resp.raise_for_status()
-    except Exception:
-        return []
-    rss = feedparser.parse(resp.content)
-    return [
-        e["media_content"][0]["url"]
-        for e in rss.get("entries", [])
-        if e.get("media_content")
-    ]
+def _words(text: str) -> set:
+    return set(re.findall(r"\w+", text.casefold()))
 
 
-def _build_book(k: dict, session=None) -> AudioBook:
+def _written_by(record: dict, words: set) -> bool:
+    """True when the name of one author of ``record`` holds all of ``words``."""
+    return any(words <= _words(f"{a.get('first_name', '')} {a.get('last_name', '')}")
+               for a in record.get("authors") or [])
+
+
+def _build_book(k: dict) -> AudioBook:
     """Convert one LibriVox API record into a single typed ``AudioBook``."""
-    rss_streams = _section_streams(k["url_rss"], session=session)
-
     chapters: list = []
     narrators: list = []
     seen_readers: set = set()
     offset = 0.0
 
-    for idx, s in enumerate(k.get("sections", [])):
+    for s in k.get("sections", []):
         playtime = _parse_playtime(s.get("playtime", "0"))
-        stream = (
-            rss_streams[idx]
-            if idx < len(rss_streams)
-            else s.get("listen_url", "")
-        )
         chapters.append(
             AudioBookChapter(
                 title=s.get("title", ""),
                 offset=offset,
                 runtime=float(playtime),
-                stream=stream,
+                stream=s.get("listen_url", ""),
             )
         )
         offset += playtime
@@ -154,22 +137,37 @@ class Librivox(AudioBookSource):
             data = _api_get({"offset": offset}, session=self.session)
             books = data.get("books", [])
             for k in books:
-                yield self._tag(_build_book(k, session=self.session))
+                yield self._tag(_build_book(k))
             offset += 50
             if offset > max_offset or not books:
                 break
 
     def search_by_author(self, query) -> Iterable[AudioBook]:
-        for k in _api_get({"author": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """Books of an author.
+
+        ``author=`` matches a last name. When the full query finds no author,
+        its last word is asked for, and the books whose author has all the
+        words of the query are kept.
+        """
+        query = query.strip()
+        words = _words(query)
+        if not words:
+            return
+        books = _api_get({"author": query}, session=self.session).get("books", [])
+        last = query.split()[-1]
+        if not books and last != query:
+            books = [k for k in _api_get({"author": last}, session=self.session).get("books", [])
+                     if _written_by(k, words)]
+        for k in books:
+            yield self._tag(_build_book(k))
 
     def search_by_narrator(self, query) -> Iterable[AudioBook]:
-        for k in _api_get({"reader": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """No books: the API ignores ``reader=``."""
+        return iter(())
 
     def search_by_tag(self, query) -> Iterable[AudioBook]:
-        for k in _api_get({"tag": query}, session=self.session).get("books", []):
-            yield self._tag(_build_book(k, session=self.session))
+        """No books: the API ignores ``tag=``."""
+        return iter(())
 
     def search_by_title(self, query) -> Iterable[AudioBook]:
         """Books with this title, then books whose title starts with it.
@@ -188,6 +186,6 @@ class Librivox(AudioBookSource):
                 for k in _api_get({"title": pattern}, session=self.session).get("books", []):
                     if k["id"] not in seen:
                         seen.add(k["id"])
-                        yield self._tag(_build_book(k, session=self.session))
+                        yield self._tag(_build_book(k))
             if seen:
                 return

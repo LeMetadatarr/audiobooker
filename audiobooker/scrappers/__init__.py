@@ -40,6 +40,8 @@ class AudioBookSource:
         return book
 
     def search(self, query) -> Iterable[AudioBook]:
+        if not query.strip():
+            return
         seen = set()
         for b in self.search_by_title(query):
             if id(b) not in seen:
