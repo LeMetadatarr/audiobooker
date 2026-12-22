@@ -3,6 +3,7 @@
 Usage requires `pip install audiobooker[youtube]` or `pip install tutubo`.
 """
 import re
+import time
 from dataclasses import dataclass, field
 from typing import List, Optional
 
@@ -29,20 +30,25 @@ def _require_tutubo():
 def _iter_videos(listing, url: str):
     """Yield the videos of a tutubo ``Channel`` or ``Playlist`` as plain dicts.
 
-    A listing that fails raises :class:`ScrappingError`, and so does one that
-    holds no video with a title.
+    A listing that fails before its first video is asked again once. A listing
+    that fails raises :class:`ScrappingError`, and so does one that holds no
+    video with a title.
     """
     titled = False
-    try:
-        for video in listing(url).videos:
-            if not video.title:
-                continue
-            titled = True
-            yield {"id": video.video_id, "title": video.title,
-                   "runtime": video.duration_seconds or 0,
-                   "thumb": video.thumbnail_url, "desc": video.description}
-    except Exception as exc:
-        raise ScrappingError(f"YouTube listing failed for {url}: {exc}") from exc
+    for retry in (True, False):
+        try:
+            for video in listing(url).videos:
+                if not video.title:
+                    continue
+                titled = True
+                yield {"id": video.video_id, "title": video.title,
+                       "runtime": video.duration_seconds or 0,
+                       "thumb": video.thumbnail_url, "desc": video.description}
+            break
+        except Exception as exc:
+            if titled or not retry:
+                raise ScrappingError(f"YouTube listing failed for {url}: {exc}") from exc
+            time.sleep(2)
     if not titled:
         raise ScrappingError(f"No video with a title at {url}")
 
@@ -245,6 +251,31 @@ class _YtSourceMixin(AudioBookSource):
     def iterate_popular(self):
         return self.iterate_all()
 
+    @staticmethod
+    def _matches_author(query, book: AudioBook) -> bool:
+        return any(fuzzy_match(query, f"{a.first_name} {a.last_name}".strip())
+                   or fuzzy_match(query, a.last_name) for a in book.authors)
+
+    @staticmethod
+    def _matches_tag(query, book: AudioBook) -> bool:
+        return any(fuzzy_match(query, t) for t in book.tags)
+
+    def search(self, query):
+        """The title hits, then the author hits, then the tag hits, from one
+        reading of the listing."""
+        if not query.strip():
+            return
+        by_author, by_tag = [], []
+        for b in self.iterate_all():
+            if fuzzy_match(query, b.title):
+                yield b
+            elif self._matches_author(query, b):
+                by_author.append(b)
+            elif self._matches_tag(query, b):
+                by_tag.append(b)
+        yield from by_author
+        yield from by_tag
+
     def search_by_title(self, query):
         for b in self.iterate_all():
             if fuzzy_match(query, b.title):
@@ -252,15 +283,12 @@ class _YtSourceMixin(AudioBookSource):
 
     def search_by_author(self, query):
         for b in self.iterate_all():
-            for a in b.authors:
-                full = f"{a.first_name} {a.last_name}".strip()
-                if fuzzy_match(query, full) or fuzzy_match(query, a.last_name):
-                    yield b
-                    break
+            if self._matches_author(query, b):
+                yield b
 
     def search_by_tag(self, query):
         for b in self.iterate_all():
-            if any(fuzzy_match(query, t) for t in b.tags):
+            if self._matches_tag(query, b):
                 yield b
 
     def search_by_narrator(self, query):
