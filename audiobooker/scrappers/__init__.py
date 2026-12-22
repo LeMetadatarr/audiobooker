@@ -24,32 +24,71 @@ def _book_key(book: AudioBook) -> str:
     return repr(book.external_ids or book.streams or book)
 
 
-def _words(text: str) -> list:
-    """The words of *text* in one form: without case, accents or apostrophes,
-    ``&`` as ``and``, and initials as one word, so that ``J. R. R.``, ``J.R.R.``
-    and ``JRR`` are equal."""
+_ARTICLES = {"a", "an", "the"}
+
+
+def _tokens(text: str) -> list:
+    """``(word, is_initials)`` for the words of *text* in one form: without
+    case, accents or apostrophes, and ``&`` as ``and``. Single letters make one
+    word when each has a dot or a surname follows them, so that ``J. R. R.``,
+    ``J.R.R.`` and ``JRR`` are equal and ``Malcolm X: A Life`` keeps its
+    ``x`` and ``a``."""
     text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     text = re.sub(r"['’‘`]", "", text.casefold().replace("&", " and "))
-    words, initials = [], ""
-    for word in re.findall(r"[^\W_]+", text):
-        if len(word) == 1 and word.isalpha():
-            initials += word
+    found = list(re.finditer(r"[^\W_]+", text))
+    letter = [len(m.group()) == 1 and m.group().isalpha() for m in found]
+    # nothing but spaces and dots between a word and the next one
+    near = [bool(re.fullmatch(r"[\s.]*", text[a.end():b.start()])) for a, b in zip(found, found[1:])] + [False]
+    tokens, i = [], 0
+    while i < len(found):
+        if not letter[i]:
+            tokens.append((found[i].group(), False))
+            i += 1
             continue
-        if initials:
-            words.append(initials)
-            initials = ""
-        words.append(word)
-    return words + [initials] if initials else words
+        end = i + 1
+        while end < len(found) and letter[end] and near[end - 1]:
+            end += 1
+        run = found[i:end]
+        dotted = all(text[m.end():m.end() + 1] == "." for m in run)
+        if dotted or (near[end - 1] and end < len(found)):
+            tokens.append(("".join(m.group() for m in run), True))
+        else:
+            tokens += [(m.group(), True) for m in run]
+        i = end
+    return tokens
+
+
+def _words(text: str) -> list:
+    return [word for word, _ in _tokens(text)]
+
+
+def _wanted(query: str) -> list:
+    """The tokens of *query* that a text must have: all but a leading article
+    and ``and``, which a title can leave out."""
+    tokens = _tokens(query)
+    if len(tokens) > 1 and tokens[0][0] in _ARTICLES:
+        tokens = tokens[1:]
+    return [t for t in tokens if t[0] != "and"] or tokens
 
 
 def _matches(query: str, text: str) -> bool:
     """True when each word of *query* is a word of *text*. A word of four or more
     letters also matches the start of a longer word: ``king``, ``Kingdom``.
-    ``and`` is not asked for, because a title can leave it out."""
+    Initials also match first names when the next word follows them there."""
     words = _words(text)
-    wanted = [w for w in _words(query) if w != "and"] or _words(query)
-    return bool(wanted) and all(
-        any(w == q or (len(q) > 3 and w.startswith(q)) for w in words) for q in wanted)
+    wanted = _wanted(query)
+
+    def has(n: int) -> bool:
+        q, initials = wanted[n]
+        if any(w == q or (len(q) > 3 and w.startswith(q)) for w in words):
+            return True
+        if not initials or n + 1 == len(wanted):
+            return False
+        surname = wanted[n + 1][0]
+        return any(words[i + len(q)].startswith(surname) and all(map(str.startswith, words[i:], q))
+                   for i in range(len(words) - len(q)))
+
+    return bool(wanted) and all(has(n) for n in range(len(wanted)))
 
 
 class AudioBookSource:

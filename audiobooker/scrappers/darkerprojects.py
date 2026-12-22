@@ -67,5 +67,5 @@ class DarkerProjects(WordPressSource):
 
         yield from self._books(posts())
 
-    def iterate_all(self):
-        yield from self._books(self._sitemap_urls(_SITEMAP))
+    def _urls(self):
+        return self._sitemap_urls(_SITEMAP)

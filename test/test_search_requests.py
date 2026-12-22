@@ -13,15 +13,17 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from bs4 import BeautifulSoup
+from rapidfuzz import fuzz
 
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers import AudioBookSource, _matches
 from audiobooker.scrappers.audioanarchy import AudioAnarchy
 from audiobooker.scrappers.darkerprojects import DarkerProjects
 from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
 from audiobooker.scrappers.hpaudiotales import HPTalesAudioBooks
 from audiobooker.scrappers.loyalbooks import LoyalBooks
 from audiobooker.scrappers.stephenkingaudiobooks import StephenKingAudioBooks
+from audiobooker.scrappers.wordpress import WordPressSource
 
 FIXTURES = Path(__file__).parent / "fixtures" / "search" / "live"
 GOLDEN = "https://goldenaudiobooks.com"
@@ -63,6 +65,10 @@ def _posts(name):
 def _listing(posts):
     articles = "".join(f'<article><h2><a href="{u}">{t}</a></h2></article>' for u, t in posts.items())
     return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body>'
+
+
+def _urlset(urls):
+    return "<urlset>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"
 
 
 def _book(url, title, heading="title-page"):
@@ -107,12 +113,18 @@ def _run(cls, site, method, *args):
 
 def _first(cls, site, method, query, count):
     with patch.object(AudioBookSource, "session", site):
-        return list(islice(getattr(cls(), method)(query), count))
+        books = getattr(cls(), method)(query)
+        first = list(islice(books, count))
+        books.close()
+        return first
 
 
 def _site(base, query, heading, *listings, empty="golden_none"):
     """The recorded result pages in order, then an empty one, and a book per post."""
     pages = {}
+    sitemap = next(SITEMAPS[n] for n, site in SITES.items() if site[1] == base)
+    listed = [url for name in listings for url in _posts(name)]
+    pages[sitemap] = _urlset(listed)
     for number, name in enumerate(listings + (empty,), start=1):
         page = re.sub(r'(/page/\d+/\?s=)[^"]*', rf"\g<1>{query}", _fixture(name))  # the links name the recorded query
         pages[f"{base}/?s={query}" if number == 1 else f"{base}/page/{number}/?s={query}"] = page
@@ -141,20 +153,21 @@ KING = [
 
 
 def test_a_word_of_the_title_or_the_author_is_a_hit():
-    assert [b.title for b in _run(GoldenAudioBooks, _golden("king"), "search", "king")] == KING
+    titles = [b.title for b in _run(GoldenAudioBooks, _golden("king"), "search", "king")]
+    assert titles[:len(KING)] == KING  # the approximate matches follow
 
 
 @pytest.mark.parametrize("title", ["UR", "Blaze", "Cell"])
 @pytest.mark.parametrize("method", ["search", "search_by_title"])
 def test_a_short_exact_title_is_found(method, title):
-    assert [b.title for b in _run(GoldenAudioBooks, _golden(title), method, title)] == [title]
+    assert [b.title for b in _run(GoldenAudioBooks, _golden(title), method, title)][0] == title
 
 
 def test_a_two_letter_title_is_found():
     titles = [b.title for b in _run(StephenKingAudioBooks, _site(SK, "It", "title-page", "sk_it1"),
                                     "search_by_title", "It")]
     assert "Stephen King \u2013 It" in titles
-    assert all("it" in t.lower().split() for t in titles)
+    assert "it" in titles[0].lower().split()
 
 
 def test_a_one_word_title_is_found_on_golden():
@@ -164,7 +177,7 @@ def test_a_one_word_title_is_found_on_golden():
 
 def test_an_author_search_takes_the_authors_only():
     titles = [b.title for b in _run(GoldenAudioBooks, _golden("kingsley"), "search_by_author", "kingsley")]
-    assert titles == ["Gin Fling", "Bourbon Bliss", "Highball Rush"]
+    assert titles[:3] == ["Gin Fling", "Bourbon Bliss", "Highball Rush"]
 
 
 @pytest.mark.parametrize("name", ["golden", "sk", "hp"])
@@ -186,18 +199,22 @@ def test_ten_books_cost_one_results_page_and_ten_book_pages(name):
 
 
 @pytest.mark.parametrize("name", SITES)
-def test_no_result_for_one_word_costs_one_request(name):
+def test_no_result_reads_the_search_and_then_each_listed_address_once(name):
     cls, base, *_, none, _ = SITES[name]
-    site = Site({f"{base}/?s=qzxqzxqzx": _fixture(none)})
+    url = f"{base}/gone/"
+    site = Site({f"{base}/?s=qzxqzxqzx": _fixture(none), SITEMAPS[name]: _urlset([url, url]), url: 404})
     assert _run(cls, site, "search", "qzxqzxqzx") == []
-    assert len(site.asked) == 1
+    # StephenKingAudioBooks takes its approximate matches from the site's search
+    rest = [] if name == "sk" else [SITEMAPS[name], url]
+    assert site.asked == [f"{base}/?s=qzxqzxqzx"] + rest
 
 
-def test_no_result_for_more_words_costs_four_requests():
-    sent = ["a zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz", "qqqq"]
+def test_the_site_is_asked_shorter_queries_without_a_leading_article():
+    sent = ["zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz", "qqqq"]
     site = Site({f"{GOLDEN}/?s={q}": _fixture("golden_none") for q in sent})
+    site.pages[SITEMAPS["golden"]] = _urlset([])
     assert _run(GoldenAudioBooks, site, "search", "a zzzzzz of: qqqq") == []
-    assert site.asked == [f"{GOLDEN}/?s={q}" for q in sent]
+    assert site.asked == [f"{GOLDEN}/?s={q}" for q in sent] + [SITEMAPS["golden"]]
 
 
 class WordPress(Site):
@@ -209,6 +226,8 @@ class WordPress(Site):
         self.base, self.posts = base, posts
 
     def answer(self, url):
+        if url in SITEMAPS.values():
+            return _urlset(self.posts)
         if not url.startswith(f"{self.base}/?s="):
             return super().answer(url)
         terms = url.split("?s=", 1)[1].lower().split()
@@ -256,7 +275,8 @@ def test_a_recorded_book_page_is_read(name, listing, book, part):
 
 def test_a_page_without_audio_is_no_book():
     url = f"{DARKER}/about/"
-    site = Site({f"{DARKER}/?s=about us": _listing({url: "About Us"}), url: _fixture("darker_about")})
+    site = Site({f"{DARKER}/?s=about us": _listing({url: "About Us"}), url: _fixture("darker_about"),
+                 SITEMAPS["darker"]: _urlset([url])})
     assert _run(DarkerProjects, site, "search_by_title", "about us") == []
     assert url in site.asked
 
@@ -408,8 +428,8 @@ TITLES = {
 def test_loyalbooks_finds_a_book_again_by_its_title(slug):
     title = TITLES[slug]
     site = Loyal({slug: title})
-    assert any(b.title == title for b in _first(LoyalBooks, site, "search_by_title", title, 10))
-    assert len(site.asked) <= 7
+    assert _first(LoyalBooks, site, "search_by_title", title, 1)[0].title == title
+    assert len(site.asked) <= 5
 
 
 @pytest.mark.parametrize("answer", [CHALLENGE, 503], ids=["challenge", "503"])
@@ -532,6 +552,12 @@ def test_loyalbooks_reads_only_a_few_feeds_ahead():
     assert len(site.asked) <= 1 + 10 + 3
 
 
+def test_loyalbooks_leaves_no_request_running_when_the_caller_stops():
+    site = Slow(42)
+    assert len(_first(LoyalBooks, site, "search", "emma", 1)) == 1
+    assert site.running == 0
+
+
 def test_a_feed_that_fails_in_a_later_batch_raises():
     site = Slow(12)
     site.pages[f"{site.urls[9]}/feed"] = 503
@@ -546,3 +572,89 @@ def test_loyalbooks_reads_every_short_address_when_no_book_is_a_hit():
     site.pages[f"{LOYAL}/sitemap.xml"] = "<urlset>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"
     assert len(_run(LoyalBooks, site, "search_by_title", title)) == 9
     assert len(site.asked) == 10
+
+
+def _near(query, text):
+    """The rule of the search before it read the hits only: WRatio of 80 or more."""
+    return fuzz.WRatio(query, text, processor=str.lower) >= 80
+
+
+def _typed(name):
+    """*name* as written, and as people mistype it."""
+    word = max(re.findall(r"[^\W\d_]+", name) or [name], key=len)
+    i = len(word) // 2
+    typos = {"exact": name,
+             "dropped": name.replace(word, word[:i] + word[i + 1:], 1),
+             "swapped": name.replace(word, word[:i - 1] + word[i:i + 1] + word[i - 1:i] + word[i + 1:], 1),
+             "doubled": name.replace(word, word[:i] + word[i] + word[i:], 1),
+             "replaced": name.replace(word, word[:i] + ("x" if word[i] != "x" else "z") + word[i + 1:], 1),
+             "article": f"the {name}"}
+    first, _, rest = name.partition(" ")
+    typos["initial"] = f"{first[0]}. {rest}" if rest else name
+    return typos
+
+
+def test_golden_finds_what_the_full_catalogue_match_finds():
+    posts, pages = _golden_corpus()
+    site = WordPress(GOLDEN, posts, pages)
+    with patch.object(AudioBookSource, "session", site):
+        books = {u: GoldenAudioBooks()._book(u) for u in posts}
+        full = lambda a: f"{a.first_name} {a.last_name}".strip()
+
+        def before(query, book):
+            last = query.split()[-1]
+            return (_near(query, book.title) or any(_near(query, t) for t in book.tags)
+                    or any(_near(last, a.last_name) and (_near(query, full(a)) or _near(query, a.last_name))
+                           for a in book.authors))
+
+        found = [b for b in books.values() if b]
+        names = [b.title for b in found] + sorted({full(a) for b in found for a in b.authors})
+        lost = []
+        with patch.object(WordPressSource, "_book", lambda self, url: books.get(url)):
+            for name in names:
+                for kind, query in _typed(name).items():
+                    wanted = {b.streams[0] for b in found if before(query, b)}
+                    got = {b.streams[0] for b in GoldenAudioBooks().search(query)}
+                    if wanted - got:
+                        lost.append((kind, query, len(wanted - got)))
+    assert lost == []
+
+
+def test_loyalbooks_finds_what_the_address_match_finds():
+    entries = re.findall(r"<url>(.*?)</url>", _fixture("loyal_sitemap", "xml"), re.S)
+    urls = [re.search(r"<loc>(.*?)</loc>", e)[1] for e in entries]
+    names = set()
+    for entry in entries:
+        title = re.search(r"<image:title>(.*?)</image:title>", entry)
+        if title:
+            names.update(title[1].split(" By: "))
+    lost = []
+    for name in sorted(names):
+        for kind, query in _typed(name).items():
+            wanted = {f"{u}/feed" for u in urls if "/book/" in u and _near(query, u.split("/")[-1].replace("-", " "))}
+            site = Loyal()
+            _run(LoyalBooks, site, "search", query)
+            assert len(site.asked) == len(set(site.asked)), query
+            if wanted - set(site.asked):
+                lost.append((kind, query, len(wanted - set(site.asked))))
+    assert lost == []
+
+
+def test_an_address_that_is_gone_is_asked_once():
+    url = "http://www.loyalbooks.com/book/emma-by-jane-austen"
+    site = Loyal()
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset([url, url])
+    site.pages[f"{url}/feed"] = 404
+    assert _run(LoyalBooks, site, "search", "Emma") == []
+    assert site.asked == [f"{LOYAL}/sitemap.xml", f"{url}/feed"]
+
+
+@pytest.mark.parametrize("query, title, hit", [
+    ("Malcolm X", "Malcolm X: A Life of Reinvention", True),
+    ("the King of Sloth", "King of Sloth", True),
+    ("L. Palphreyman", "The Wolf King \u2013 Lauren Palphreyman", True),
+    ("L. Palphreyman", "Palphreyman's Lamp", False),
+    ("J.R.R. Tolkien", "John Ronald Reuel Tolkien", True),
+])
+def test_words_match_however_a_name_is_written(query, title, hit):
+    assert _matches(query, title) is hit

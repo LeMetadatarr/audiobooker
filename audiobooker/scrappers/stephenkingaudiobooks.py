@@ -1,10 +1,8 @@
 from dataclasses import dataclass
-from typing import Iterable
-
 from audiobooker.exceptions import ParseErrorException
 from audiobooker.base import AudioBook, BookAuthor, AudiobookNarrator
 from audiobooker.scrappers.wordpress import WordPressSource
-from audiobooker.utils import get_soup, extractor_narrator, extract_year
+from audiobooker.utils import get_soup, extractor_narrator, extract_year, fuzzy_match
 
 _BASE = "https://stephenkingaudiobooks.com"
 _SITEMAP = "https://stephenkingaudiobooks.com/wp-sitemap-posts-post-1.xml"
@@ -74,5 +72,13 @@ class StephenKingAudioBooks(WordPressSource):
     def read_book(self, url, soup):
         return StephenKingAudioBook(url=url).parse_page(soup)
 
-    def iterate_all(self) -> Iterable[AudioBook]:
-        yield from self._books(self._sitemap_urls(_SITEMAP))
+    def _urls(self):
+        return self._sitemap_urls(_SITEMAP)
+
+    def _near_urls(self, query, pages):
+        # the site's own answer to the query as written
+        return (url for url, _ in self._posts(query, pages))
+
+    def _near_author(self, query, book):
+        return any(fuzzy_match(query, f"{a.first_name} {a.last_name}") or fuzzy_match(query, a.last_name)
+                   for a in book.authors)

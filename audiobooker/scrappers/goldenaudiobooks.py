@@ -69,8 +69,7 @@ class GoldenAudioBooks(WordPressSource):
 
         yield from self._books(posts())
 
-    def iterate_all(self):
+    def _urls(self):
         skipped = ("/category/", "/tag/", "/author/", "/page/", "/wp-content/")
-        yield from self._books(
-            url for url in self._sitemap_urls(_ROOT_SITEMAP)
-            if not any(p in url for p in skipped) and url.rstrip("/") != _FRONT_PAGE)
+        return (url for url in self._sitemap_urls(_ROOT_SITEMAP)
+                if not any(p in url for p in skipped) and url.rstrip("/") != _FRONT_PAGE)

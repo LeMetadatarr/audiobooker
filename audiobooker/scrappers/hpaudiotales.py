@@ -54,5 +54,5 @@ class HPTalesAudioBooks(WordPressSource):
         skipped = ("/category/", "/tag/", "/page/", "/#", "/wp-")
         yield from self._books(href for href in self._links() if not any(x in href for x in skipped))
 
-    def iterate_all(self):
-        yield from self._books(self._sitemap_urls("https://hpaudiotales.com/wp-sitemap-posts-post-1.xml"))
+    def _urls(self):
+        return self._sitemap_urls("https://hpaudiotales.com/wp-sitemap-posts-post-1.xml")

@@ -2,6 +2,7 @@ import html
 import re
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from itertools import chain
 from urllib.parse import unquote
 
 import feedparser
@@ -9,11 +10,12 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource, _matches, _words
-from audiobooker.utils import normalize_name, fuzzy_match
+from audiobooker.scrappers import AudioBookSource, _matches, _wanted, _words
+from audiobooker.utils import normalize_name, fuzzy_match, _wratio
 
 _BASE = "https://www.loyalbooks.com"
 _SITEMAP = _BASE + "/sitemap.xml"
+_NEAR = 0.8  # the threshold of fuzzy_match
 _SMALL_WORDS = {"a", "an", "and", "by", "of", "the"}
 _PARALLEL = 4  # feeds read at a time: quick, and light for the site
 
@@ -36,16 +38,12 @@ def calc_runtime(rss_data):
     return 0
 
 
-def _wanted(query: str) -> set:
-    """The words of *query* that an address must have: an address drops articles and ``by``."""
-    return set(_words(query)) - _SMALL_WORDS or set(_words(query))
-
-
 def _is_hit(query: str, address: str, title: str) -> bool:
     """True when the address and the title of a book have each word of *query*."""
-    wanted = _wanted(query)
-    text = f"{address} {title}"
-    if wanted and all(_matches(w, text) for w in wanted):
+    # an address drops articles and ``by``
+    words = [w for w, _ in _wanted(query) if w not in _SMALL_WORDS]
+    if words and _matches(query if len(words) == len(_wanted(query)) else " ".join(words),
+                          f"{address} {title}"):
         return True
     # a long title is cut short in its address
     parts = _words(address)
@@ -55,10 +53,10 @@ def _is_hit(query: str, address: str, title: str) -> bool:
     return len(squashed) >= 20 and "".join(_words(query)).startswith(squashed)
 
 
-def _is_short_for(address: str, query: str) -> bool:
-    """True when *address* names no other word than *query* has, and most of them."""
-    wanted, words = _wanted(query), set(_words(address)) - _SMALL_WORDS
-    return words <= wanted and len(words) >= 0.6 * len(wanted)
+def _score(query: str, address: str, title: str) -> float:
+    """How near *query* is to the address, the title or the author of a book."""
+    name, _, author = title.partition(" By: ")
+    return max(_wratio(query, text) for text in (address, name, author) if text)
 
 
 def from_rss(rss_url, source=None):
@@ -168,31 +166,27 @@ class LoyalBooks(AudioBookSource):
                 for b in pending.popleft().result():
                     yield self._tag(b)
         finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            # no request goes on after the search ends
+            pool.shutdown(cancel_futures=True)
 
     def search(self, query):
-        """The site has no search of its own, so the sitemap is matched by words
-        and only the feeds of the hits are read. When no book is a hit, the feeds
-        of the books whose address is a short form of the query are read, and
-        their own title decides."""
-        found, short = False, []
-        entries = self._entries()
-
-        def hits():
-            nonlocal found
-            for url, title in entries:
-                address = unquote(url.split("/")[-1]).replace("-", " ")
-                if _is_hit(query, address, title):
-                    found = True
-                    yield url
-                elif _is_short_for(address, query):
-                    short.append(url)
-
-        yield from self._books(hits())
-        if not found:
-            for b in self._books(short):
-                if _matches(query, " ".join([b.title] + [f"{a.first_name} {a.last_name}" for a in b.authors])):
-                    yield b
+        """The site has no search of its own, so the sitemap is searched and only
+        the feeds of the hits are read: first the books that have each word of
+        the query, then the books whose address, title or author is near it, the
+        nearest first."""
+        if not _words(query):
+            return
+        exact, near = [], []
+        for url, title in self._entries():
+            address = unquote(url.split("/")[-1]).replace("-", " ")
+            if _is_hit(query, address, title):
+                exact.append(url)
+                continue
+            score = _score(query, address, title)
+            if score >= _NEAR:
+                near.append((score, url))
+        near.sort(key=lambda hit: -hit[0])
+        yield from self._books(chain(exact, (url for _, url in near)))
 
     def search_by_narrator(self, query):
         return iter([])  # narrator info unavailable in RSS
