@@ -3,7 +3,7 @@ from typing import Iterable
 
 from audiobooker.exceptions import ParseErrorException
 from audiobooker.base import AudioBook, BookAuthor, AudiobookNarrator
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers.wordpress import WordPressSource
 from audiobooker.utils import get_soup, extractor_narrator, extract_year, iter_sitemap_urls
 
 _BASE = "https://stephenkingaudiobooks.com"
@@ -67,49 +67,12 @@ class StephenKingAudioBook:
         )
 
 
-class StephenKingAudioBooks(AudioBookSource):
+class StephenKingAudioBooks(WordPressSource):
+    base_url = _BASE
+    site_authors = ("Stephen King", "J.K. Rowling")
 
-    @classmethod
-    def _parse_page(cls, url=_BASE, limit=-1, **params) -> Iterable[AudioBook]:
-        soup = get_soup(url, **params)
-        if not soup:
-            return
-        for entry in soup.find_all("article"):
-            try:
-                a = entry.find("a")
-                if not a:
-                    continue
-                book = StephenKingAudioBook(url=a["href"]).parse_page()
-                if book:
-                    yield book
-            except Exception:
-                continue
-        if limit == -1 or limit > 0:
-            next_page = soup.find("div", {"class": "nav-previous"})
-            if next_page:
-                a = next_page.find("a")
-                if a:
-                    yield from cls._parse_page(url=a["href"], limit=limit - 1, **params)
-
-    def search(self, query) -> Iterable[AudioBook]:
-        from audiobooker.utils import fuzzy_match
-        for b in self._parse_page(params={"s": query}):
-            if fuzzy_match(query, b.title) or \
-               any(fuzzy_match(query, f"{a.first_name} {a.last_name}") for a in b.authors):
-                yield self._tag(b)
-
-    def search_by_title(self, query) -> Iterable[AudioBook]:
-        from audiobooker.utils import fuzzy_match
-        for b in self._parse_page(params={"s": query}):
-            if fuzzy_match(query, b.title):
-                yield self._tag(b)
-
-    def search_by_author(self, query) -> Iterable[AudioBook]:
-        from audiobooker.utils import fuzzy_match
-        for b in self._parse_page(params={"s": query}):
-            if any(fuzzy_match(query, f"{a.first_name} {a.last_name}") or
-                   fuzzy_match(query, a.last_name) for a in b.authors):
-                yield self._tag(b)
+    def read_book(self, url):
+        return StephenKingAudioBook(url=url).parse_page()
 
     def iterate_all(self) -> Iterable[AudioBook]:
         for url in iter_sitemap_urls(_SITEMAP):

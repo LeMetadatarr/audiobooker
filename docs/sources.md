@@ -119,6 +119,20 @@ from audiobooker.scrappers.hpaudiotales import HPTalesAudioBooks
 - **Genre:** Harry Potter fan recordings
 - **Native search:** linear scan via sitemap
 
+## Search requests
+
+`GoldenAudioBooks`, `HPTalesAudioBooks`, `DarkerProjects` and
+`StephenKingAudioBooks` run on WordPress. `search`, `search_by_title` and
+`search_by_author` ask the site with `?s=` and read the book pages of its
+results only. `search` and `search_by_title` read a page only when the post
+title matches the query. So the site decides which posts are candidates: a
+misspelled query can find nothing, and `search` does not match tags. A results
+page that cannot be read raises `ScrappingError`. `search_by_tag` and
+`search_by_narrator` read the whole catalogue.
+
+`AudioAnarchy.search` reads each page once. `LoyalBooks.iterate_popular` gives
+each book of the front page once.
+
 ## Shared HTTP session
 
 All sources share a single `requests.Session`. Override it on the class if you

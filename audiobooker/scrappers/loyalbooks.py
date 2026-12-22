@@ -149,10 +149,14 @@ class LoyalBooks(AudioBookSource):
         soup = get_soup(_BASE)
         if not soup:
             return
+        seen = set()
         for a in soup.find_all("a", href=True):
             href = str(a["href"])
             if "/book/" in href:
                 url = href if href.startswith("http") else _BASE + href
+                if url in seen:  # the front page links each book three times
+                    continue
+                seen.add(url)
                 try:
                     for b in from_rss(url + "/feed"):
                         yield self._tag(b)

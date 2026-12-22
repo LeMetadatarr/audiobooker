@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from audiobooker.base import AudioBook, BookAuthor
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers.wordpress import WordPressSource
 from audiobooker.utils import get_soup, iter_sitemap_urls
 
 _SITEMAP = "https://darkerprojects.com/wp-sitemap-posts-post-1.xml"
@@ -50,7 +50,12 @@ class DarkerProjectsAudioBook:
         )
 
 
-class DarkerProjects(AudioBookSource):
+class DarkerProjects(WordPressSource):
+    base_url = _BASE
+    site_authors = ("Darker Projects",)
+
+    def read_book(self, url):
+        return DarkerProjectsAudioBook(url=url).parse_page()
 
     def iterate_popular(self):
         """Yield shows listed on the DarkerProjects front page."""

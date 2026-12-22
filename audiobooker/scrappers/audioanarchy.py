@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.scrappers import AudioBookSource
-from audiobooker.utils import get_soup
+from audiobooker.utils import get_soup, fuzzy_match
 
 _BASE = "https://www.audioanarchy.org"
 
@@ -80,6 +80,13 @@ class AudioAnarchy(AudioBookSource):
             yield self._tag(b)
         for b in _scrape_section(_BASE + "/radio/", ["Anarchy", "Radio Drama"]):
             yield self._tag(b)
+
+    def search(self, query):
+        # one pass: the base search reads every page once for each field
+        for b in self.iterate_all():
+            if (fuzzy_match(query, b.title) or self._by_author(query, b)
+                    or any(fuzzy_match(query, t) for t in b.tags)):
+                yield b
 
     def iterate_popular(self):
         # Front page listing is already the curated catalogue

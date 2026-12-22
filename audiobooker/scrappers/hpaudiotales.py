@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from audiobooker.base import AudioBook
 from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers.wordpress import WordPressSource
 from audiobooker.utils import get_soup, iter_sitemap_urls
 
 
@@ -40,7 +41,11 @@ class HPTalesAudioBook:
         )
 
 
-class HPTalesAudioBooks(AudioBookSource):
+class HPTalesAudioBooks(WordPressSource):
+    base_url = "https://hpaudiotales.com"
+
+    def read_book(self, url):
+        return HPTalesAudioBook(url=url, session=self.session).parse_page()
 
     def iterate_popular(self):
         soup = get_soup("https://hpaudiotales.com")

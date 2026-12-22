@@ -162,13 +162,6 @@ class TestStephenKing(unittest.TestCase):
                           side_effect=ParseErrorException("no streams")):
             self.assertEqual(list(StephenKingAudioBooks().iterate_all()), [])
 
-    def test_parse_page_pagination_classmethod_no_soup(self):
-        with patch("audiobooker.scrappers.stephenkingaudiobooks.get_soup",
-                   return_value=None):
-            self.assertEqual(
-                list(StephenKingAudioBooks._parse_page(url="http://x")),
-                [],
-            )
 
 
 class TestLoyalBooks(unittest.TestCase):

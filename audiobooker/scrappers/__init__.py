@@ -61,18 +61,19 @@ class AudioBookSource:
                 if fuzzy_match(query, full) or fuzzy_match(query, b.narrator.last_name):
                     yield self._tag(b)
 
+    def _by_author(self, query, book: AudioBook) -> bool:
+        # the last word of the query, typically the surname, must match
+        last = query.split()[-1]
+        for a in book.authors:
+            full = f"{a.first_name} {a.last_name}".strip()
+            if fuzzy_match(last, a.last_name) and (fuzzy_match(query, full) or fuzzy_match(query, a.last_name)):
+                return True
+        return False
+
     def search_by_author(self, query) -> Iterable[AudioBook]:
-        q_words = query.split()
-        q_last = q_words[-1]  # last token of the query is typically the surname
         for b in self.iterate_all():
-            for a in b.authors:
-                full = f"{a.first_name} {a.last_name}".strip()
-                # Always require the last token of the query to match the candidate last name
-                if not fuzzy_match(q_last, a.last_name):
-                    continue
-                if fuzzy_match(query, full) or fuzzy_match(query, a.last_name):
-                    yield self._tag(b)
-                    break
+            if self._by_author(query, b):
+                yield self._tag(b)
 
     def search_by_title(self, query) -> Iterable[AudioBook]:
         for b in self.iterate_all():
