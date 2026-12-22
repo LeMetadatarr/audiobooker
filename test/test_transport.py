@@ -15,8 +15,8 @@ from audiobooker.scrappers.librivox import Librivox
 def test_injected_session_captures_requests(monkeypatch):
     """A custom Session passed via __init__ is used for all HTTP calls."""
     fake_resp = MagicMock()
-    fake_resp.status_code = 200
-    fake_resp.json.return_value = {"books": []}
+    fake_resp.status_code = 404
+    fake_resp.json.return_value = {"error": "Audiobooks could not be found"}
     fake_session = MagicMock(spec=requests.Session)
     fake_session.headers = {"User-Agent": "test-agent"}
     fake_session.get.return_value = fake_resp

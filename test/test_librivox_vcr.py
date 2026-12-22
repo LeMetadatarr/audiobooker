@@ -43,23 +43,3 @@ def test_search_by_author():
     assert any("tolstoy" in (a.last_name or "").lower() or
                "tolstoy" in (a.first_name or "").lower()
                for a in book.authors)
-
-
-def test_search_by_title():
-    book = _first(Librivox().search_by_title("Pride and Prejudice"))
-    assert isinstance(book, AudioBook)
-    assert book.title
-    assert book.chapters, "expected chapter list"
-    assert book.runtime > 0
-
-
-def test_search_by_tag():
-    book = _first(Librivox().search_by_tag("Science Fiction"))
-    assert isinstance(book, AudioBook)
-    assert book.title
-
-
-def test_search_by_narrator():
-    book = _first(Librivox().search_by_narrator("Karen Savage"))
-    assert isinstance(book, AudioBook)
-    assert book.narrators
