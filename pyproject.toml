@@ -21,8 +21,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest", "vcrpy", "pytest-vcr"]
-youtube = ["tutubo"]
+test = ["pytest", "vcrpy", "pytest-vcr", "tutubo>=4.4.0a1"]
+youtube = ["tutubo>=4.4.0a1"]
 stealth = ["curl-cffi", "unblock_requests"]
 
 [project.scripts]
