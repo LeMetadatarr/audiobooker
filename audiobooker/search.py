@@ -54,7 +54,7 @@ def _worker(source: AudioBookSource, method: str, query: Optional[str],
     except Exception as e:
         LOG.warning("%s stopped: %s", source.source_name, e)
     finally:
-        result_queue.put(_SENTINEL)
+        result_queue.put((_SENTINEL, source.source_name))
 
 
 def _parallel_search(method: str, query: Optional[str],
@@ -80,6 +80,7 @@ def _parallel_search(method: str, query: Optional[str],
 
     deadline = time.monotonic() + timeout if timeout is not None else None
     done = 0
+    running = dict.fromkeys(source.source_name for source in sources)
     seen: set = set()
     collected: List[AudioBook] = []
 
@@ -87,6 +88,7 @@ def _parallel_search(method: str, query: Optional[str],
         if deadline is not None:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
+                LOG.warning("no full answer within %ss from: %s", timeout, ", ".join(running))
                 for s in stop_events:
                     s.set()
                 break
@@ -97,8 +99,9 @@ def _parallel_search(method: str, query: Optional[str],
         else:
             item = result_queue.get()
 
-        if item is _SENTINEL:
+        if isinstance(item, tuple) and item[0] is _SENTINEL:
             done += 1
+            running.pop(item[1], None)
         else:
             if deduplicate:
                 key = hash(item)

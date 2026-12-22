@@ -1,0 +1,211 @@
+"""A search that reads several parts yields what the good parts give, then raises
+one :class:`ScrappingError` that names the failed ones. No network."""
+import json
+import socket
+import threading
+from unittest.mock import patch
+
+import pytest
+
+from audiobooker.search import search_by_title
+from audiobooker.base import AudioBook, BookAuthor
+from audiobooker.exceptions import ScrappingError
+from audiobooker.scrappers import AudioBookSource, librivox, youtube
+from audiobooker.scrappers.audioanarchy import AudioAnarchy
+from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
+from audiobooker.scrappers.librivox import Librivox
+from audiobooker.scrappers.loyalbooks import LoyalBooks, from_rss
+from test_search_requests import (AA, GOLDEN, LOYAL, SITEMAPS, Loyal, Site, _anarchy, _book, _listing, _urlset)
+
+
+def _drain(books):
+    """The books given, and the error that ended them or ``None``."""
+    got = []
+    try:
+        for book in books:
+            got.append(book)
+    except ScrappingError as exc:
+        return got, exc
+    return got, None
+
+
+def _books(cls, site, method, *args):
+    with patch.object(AudioBookSource, "session", site):
+        return _drain(getattr(cls(), method)(*args))
+
+
+class Api:
+    """LibriVox that answers 500 to every author request."""
+    headers = {}
+
+    def get(self, url, params=None, **kwargs):
+        record = {"id": "1", "title": "Emma", "authors": [{"first_name": "Jane", "last_name": "Austen"}]}
+
+        class Reply:
+            status_code = 500 if "author" in params else 200
+
+            def json(self):
+                return {"error": "server"} if "author" in params else {"books": [record]}
+
+        return Reply()
+
+
+def test_librivox_keeps_the_title_hit_when_the_author_request_fails():
+    got, error = _drain(Librivox(session=Api()).search("Emma"))
+    assert [b.title for b in got] == ["Emma"]
+    assert "search_by_author" in str(error) and "500" in str(error)
+
+
+def test_a_caller_that_takes_the_first_hit_sees_no_error():
+    assert next(iter(Librivox(session=Api()).search("Emma"))).title == "Emma"
+
+
+def test_librivox_asks_the_other_title_patterns_after_a_failed_one():
+    class Flaky(Api):
+        def get(self, url, params=None, **kwargs):
+            if params.get("title") == "Emma":
+                raise OSError("timed out")
+            return super().get(url, params, **kwargs)
+
+    got, error = _drain(Librivox(session=Flaky()).search_by_title("Emma"))
+    assert [b.title for b in got] == ["Emma"] and "timed out" in str(error)
+
+
+def _golden(**answers):
+    """Three books called King, the answers of some replaced."""
+    urls = [f"{GOLDEN}/{n}/" for n in "abc"]
+    pages = {u: _book(u, f"King {u[-2]}") for u in urls}
+    pages[f"{GOLDEN}/?s=king"] = _listing({u: f"King {u[-2]}" for u in urls})
+    pages[SITEMAPS["golden"]] = _urlset(urls)
+    pages.update({f"{GOLDEN}/{name}/": answer for name, answer in answers.items()})
+    return urls, Site(pages)
+
+
+@pytest.mark.parametrize("method, args", [("search", ["king"]), ("search_by_title", ["king"]), ("iterate_all", [])])
+def test_a_failed_book_page_costs_that_book_only(method, args):
+    urls, site = _golden(b=503)
+    got, error = _books(GoldenAudioBooks, site, method, *args)
+    assert [b.title for b in got] == ["King a", "King c"]
+    assert urls[1] in str(error)
+    assert site.asked.count(urls[1]) == 1
+
+
+def test_a_failed_results_page_leaves_the_books_of_the_catalogue():
+    urls, site = _golden()
+    site.pages[f"{GOLDEN}/?s=king"] = 503
+    got, error = _books(GoldenAudioBooks, site, "search_by_title", "king")
+    assert [b.title for b in got] == ["King a", "King b", "King c"]
+    assert f"{GOLDEN}/?s=king" in str(error) or f"{GOLDEN}/" in str(error)
+
+
+def test_a_failed_sitemap_of_the_index_costs_its_books_only():
+    urls, site = _golden()
+    good, bad = f"{GOLDEN}/good.xml", f"{GOLDEN}/bad.xml"
+    site.pages[SITEMAPS["golden"]] = (
+        f"<sitemapindex><sitemap><loc>{bad}</loc></sitemap><sitemap><loc>{good}</loc></sitemap></sitemapindex>")
+    site.pages[good], site.pages[bad] = _urlset(urls), 503
+    got, error = _books(GoldenAudioBooks, site, "iterate_all")
+    assert len(got) == 3 and bad in str(error)
+
+
+def test_a_dead_site_is_given_up_after_ten_pages_in_a_row():
+    urls = [f"{GOLDEN}/{n}/" for n in range(40)]
+    site = Site({SITEMAPS["golden"]: _urlset(urls), **{u: 503 for u in urls}})
+    got, error = _books(GoldenAudioBooks, site, "iterate_all")
+    assert got == [] and error and len(site.asked) == 11
+
+
+def test_a_failed_loyalbooks_feed_costs_that_book_only():
+    urls = [f"http://www.loyalbooks.com/book/emma-{n}" for n in range(6)]
+    site = Loyal({u.split("/")[-1]: f"Emma {u[-1]}" for u in urls})
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)
+    site.pages[f"{urls[1]}/feed"] = 503
+    got, error = _books(LoyalBooks, site, "search", "emma")
+    assert [b.title for b in got] == ["Emma 0", "Emma 2", "Emma 3", "Emma 4", "Emma 5"]
+    assert f"{urls[1]}/feed" in str(error)
+
+
+def test_a_failed_genre_page_leaves_the_other_genres():
+    site = Loyal()
+    book = "http://www.loyalbooks.com/book/x"
+    site.pages[f"{LOYAL}/genre/Fiction"] = 503
+    site.pages[f"{LOYAL}/genre/Historical_Fiction"] = f'<a href="{book}">x</a>'
+    got, error = _books(LoyalBooks, site, "search_by_tag", "historical fiction")
+    assert len(got) == 1 and "genre/Fiction" in str(error)
+
+
+@pytest.mark.parametrize("part", ["section", "book page"])
+def test_a_failed_audio_anarchy_page_leaves_the_others(part):
+    failed = AA if part == "section" else _anarchy()[0][0]
+    urls, site = _anarchy(**{failed: 503})
+    got, error = _books(AudioAnarchy, site, "search", "anarchy")
+    assert len(got) == (1 if part == "section" else len(urls)) and failed in str(error)
+
+
+def test_youtube_gives_the_held_back_hits_before_it_raises():
+    class Channel(youtube.YoutubeChannelSource):
+        def _hits(self, query, match, configured=()):
+            yield AudioBook(title="Other", authors=[BookAuthor(last_name="Emma")], streams=["a"])
+            raise ScrappingError("listing failed")
+
+    got, error = _drain(Channel(channel_url="u").search("Emma"))
+    assert [b.title for b in got] == ["Other"] and "listing failed" in str(error)
+
+
+class _Broken(AudioBookSource):
+    def iterate_all(self):
+        raise ScrappingError("down")
+
+
+class _Fine(AudioBookSource):
+    def iterate_all(self):
+        yield AudioBook(title="Emma", streams=["a"])
+
+
+class _Stuck(AudioBookSource):
+    def iterate_all(self):
+        threading.Event().wait(5)
+        yield from ()
+
+
+def test_the_parallel_search_says_which_source_did_not_finish(caplog):
+    books = list(search_by_title("Emma", sources=[_Fine(), _Broken(), _Stuck()], timeout=0.5))
+    assert [b.title for b in books] == ["Emma"]
+    assert "_Broken" in caplog.text and "_Stuck" in caplog.text
+
+
+@pytest.fixture(params=["short body", "cut chunk", "no status line"])
+def cut(request):
+    """The address of a server that cuts its answer."""
+    answer = {"short body": b"HTTP/1.1 200 OK\r\nContent-Length: 900\r\n\r\n<rss>",
+              "cut chunk": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n100\r\n<rss>",
+              "no status line": b"garbage\r\n"}[request.param]
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen()
+
+    def run():
+        while True:
+            try:
+                client, _ = server.accept()
+            except OSError:
+                return
+            client.recv(4096)
+            client.sendall(answer)
+            client.close()
+
+    threading.Thread(target=run, daemon=True).start()
+    yield f"http://127.0.0.1:{server.getsockname()[1]}/"
+    server.close()
+
+
+@pytest.mark.parametrize("read", [
+    lambda url: list(from_rss(url)),
+    lambda url: AudioBookSource()._get(url),
+    lambda url: librivox._api_get({"title": "x"}),
+], ids=["loyalbooks feed", "html source page", "librivox"])
+def test_a_cut_answer_raises_a_scrapping_error(cut, read, monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setattr(librivox, "_API", cut)
+    with pytest.raises(ScrappingError):
+        read(cut)

@@ -10,7 +10,7 @@ from audiobooker.base import (
     BookAuthor,
 )
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers import AudioBookSource, _Failures
 from audiobooker.utils import normalize_name
 
 _API = "https://librivox.org/api/feed/audiobooks"
@@ -160,6 +160,10 @@ class Librivox(AudioBookSource):
         records = _api_get(params, session=self.session).get("books", [])
         return [self._tag(_build_book(k)) for k in records]
 
+    def _ask_later(self, params: dict) -> Iterable[AudioBook]:
+        """:meth:`_ask` as an iterator, which sends nothing before it is read."""
+        yield from self._ask(params)
+
     def iterate_all(self, offset=0, max_offset=100000) -> Iterable[AudioBook]:
         # Iterative, not recursive: max_offset=100000 at a page size of 50
         # is 2000 pages, which would blow Python's default recursion limit
@@ -185,11 +189,14 @@ class Librivox(AudioBookSource):
         words = _words(query)
         if not words:
             return
-        books = self._ask({"author": query})
+        failed = _Failures()
+        books = list(failed.part(f"author {query!r}", self._ask_later({"author": query})))
         last = query.split()[-1]
         if not books and last != query:
-            books = [b for b in self._ask({"author": last}) if _written_by(b, words)]
+            books = [b for b in failed.part(f"author {last!r}", self._ask_later({"author": last}))
+                     if _written_by(b, words)]
         yield from books
+        failed.raise_if_any()
 
     def search_by_narrator(self, query) -> Iterable[AudioBook]:
         """No books: the API ignores ``reader=``."""
@@ -210,13 +217,14 @@ class Librivox(AudioBookSource):
         query = query.strip().replace("\u2019", "'")
         if not query:
             return
-        seen = set()
+        seen, failed = set(), _Failures()
         for title in dict.fromkeys([_ARTICLE.sub("", query), query]):
             for pattern in (title, "^" + title):
-                for book in self._ask({"title": pattern}):
+                for book in failed.part(f"title {pattern!r}", self._ask_later({"title": pattern})):
                     ident = book.external_ids.get("librivox_id")
                     if ident is None or ident not in seen:
                         seen.add(ident)
                         yield book
             if seen:
-                return
+                break
+        failed.raise_if_any()

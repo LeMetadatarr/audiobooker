@@ -321,19 +321,25 @@ class _YtSourceMixin(AudioBookSource):
         if self._search_first(query, configured):
             yield from hits  # a channel gives each book once
             return
-        for b in hits:
-            key = _book_key(b)
-            if key in seen:  # a listing can repeat a video on a later page
-                continue
-            seen.add(key)
-            if fuzzy_match(query, b.title):
-                yield b
-            elif self._matches_author(query, b):
-                by_author.append(b)
-            else:
-                by_tag.append(b)
+        failed = None
+        try:
+            for b in hits:
+                key = _book_key(b)
+                if key in seen:  # a listing can repeat a video on a later page
+                    continue
+                seen.add(key)
+                if fuzzy_match(query, b.title):
+                    yield b
+                elif self._matches_author(query, b):
+                    by_author.append(b)
+                else:
+                    by_tag.append(b)
+        except ScrappingError as exc:
+            failed = exc
         yield from by_author
         yield from by_tag
+        if failed:
+            raise failed
 
     def search_by_title(self, query):
         return self._hits(query, lambda b: fuzzy_match(query, b.title))
