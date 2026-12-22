@@ -1,46 +1,25 @@
 """Offline tests for audiobooker.scrappers.youtube — pure logic paths."""
+import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-pytest.importorskip("tutubo")
+tutubo = pytest.importorskip("tutubo")
 
 from audiobooker.base import AudioBook, AudiobookNarrator, BookAuthor
+from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers.youtube import (
     HorrorBabble,
     TheCybrarian,
     TheDustyTome,
     YoutubeChannelSource,
     YoutubePlaylistSource,
-    _iter_channel_videos,
-    _iter_playlist_videos,
-    _length_to_seconds,
     _parse_name,
-    _parse_playlist_video,
-    _parse_video_item,
     _require_tutubo,
     _video_to_book,
     extract_yt_metadata,
 )
-
-
-class TestLengthToSeconds(unittest.TestCase):
-    def test_mm_ss(self):
-        self.assertEqual(_length_to_seconds("12:34"), 12 * 60 + 34)
-
-    def test_hh_mm_ss(self):
-        self.assertEqual(_length_to_seconds("1:02:03"), 3723)
-
-    def test_empty(self):
-        self.assertEqual(_length_to_seconds(""), 0)
-
-    def test_invalid(self):
-        self.assertEqual(_length_to_seconds("abc:def"), 0)
-
-    def test_one_part(self):
-        # only 1 part -> falls through, returns 0
-        self.assertEqual(_length_to_seconds("12"), 0)
 
 
 class TestParseName(unittest.TestCase):
@@ -52,75 +31,6 @@ class TestParseName(unittest.TestCase):
 
     def test_single_name(self):
         self.assertEqual(_parse_name("Plato"), ("", "Plato"))
-
-
-class TestParseVideoItem(unittest.TestCase):
-    def test_old_videorenderer(self):
-        item = {"richItemRenderer": {"content": {"videoRenderer": {
-            "videoId": "abc123",
-            "title": {"runs": [{"text": "Dracula by Bram Stoker"}]},
-            "lengthText": {"simpleText": "10:00"},
-            "thumbnail": {"thumbnails": [{"url": "http://x/t.jpg"}]},
-            "descriptionSnippet": {"runs": [{"text": "A vampire tale"}]},
-        }}}}
-        result = _parse_video_item(item)
-        self.assertEqual(result["id"], "abc123")
-        self.assertEqual(result["title"], "Dracula by Bram Stoker")
-        self.assertEqual(result["length"], "10:00")
-        self.assertEqual(result["desc"], "A vampire tale")
-
-    def test_old_videorenderer_missing_id(self):
-        item = {"richItemRenderer": {"content": {"videoRenderer": {
-            "title": {"runs": [{"text": "X"}]},
-        }}}}
-        self.assertIsNone(_parse_video_item(item))
-
-    def test_lockup_view_model(self):
-        item = {"richItemRenderer": {"content": {"lockupViewModel": {
-            "metadata": {"lockupMetadataViewModel": {
-                "title": {"content": "Frankenstein"}}},
-            "contentImage": {"thumbnailViewModel": {
-                "image": {"sources": [{"url": "https://i/vi/xyz789/m.jpg"}]},
-                "overlays": [{"thumbnailBottomOverlayViewModel": {
-                    "badges": [{"thumbnailBadgeViewModel": {"text": "1:23:45"}}]
-                }}]
-            }}
-        }}}}
-        result = _parse_video_item(item)
-        self.assertEqual(result["id"], "xyz789")
-        self.assertEqual(result["title"], "Frankenstein")
-        self.assertEqual(result["length"], "1:23:45")
-
-    def test_lockup_missing_id(self):
-        item = {"richItemRenderer": {"content": {"lockupViewModel": {
-            "metadata": {"lockupMetadataViewModel": {
-                "title": {"content": "Title"}}},
-            "contentImage": {},
-        }}}}
-        self.assertIsNone(_parse_video_item(item))
-
-    def test_neither_layout(self):
-        self.assertIsNone(_parse_video_item({"richItemRenderer": {"content": {}}}))
-
-
-class TestParsePlaylistVideo(unittest.TestCase):
-    def test_basic(self):
-        item = {"playlistVideoRenderer": {
-            "videoId": "vid",
-            "title": {"runs": [{"text": "Episode 1"}]},
-            "lengthText": {"simpleText": "5:00"},
-            "thumbnail": {"thumbnails": [{"url": "http://x/t.jpg"}]},
-        }}
-        result = _parse_playlist_video(item)
-        self.assertEqual(result["id"], "vid")
-        self.assertEqual(result["title"], "Episode 1")
-
-    def test_missing_renderer(self):
-        self.assertIsNone(_parse_playlist_video({}))
-
-    def test_missing_title(self):
-        item = {"playlistVideoRenderer": {"videoId": "vid", "title": {"runs": [{}]}}}
-        self.assertIsNone(_parse_playlist_video(item))
 
 
 class TestRequireTutubo(unittest.TestCase):
@@ -188,7 +98,7 @@ class TestExtractMetadata(unittest.TestCase):
 class TestVideoToBook(unittest.TestCase):
     def test_extract_metadata_default(self):
         v = {"id": "abc", "title": "Dracula by Bram Stoker", "desc": "1897",
-             "length": "10:00", "thumb": "http://t/x.jpg"}
+             "runtime": 600, "thumb": "http://t/x.jpg"}
         b = _video_to_book(v, authors=[], tags=["Horror"], language="en")
         # extraction does not strip the "by Author" phrase from clean_title
         self.assertIn("Dracula", b.title)
@@ -284,11 +194,11 @@ class TestYtSourceMixinSearch(unittest.TestCase):
 class TestYoutubeChannelSourceIterateAll(unittest.TestCase):
     def test_iterate_skips_short_and_blacklisted(self):
         videos = [
-            {"id": "1", "title": "Short Video", "desc": "", "length": "1:00"},
+            {"id": "1", "title": "Short Video", "desc": "", "runtime": 60},
             {"id": "2", "title": "Bad Trailer Update", "desc": "",
-             "length": "10:00"},
+             "runtime": 600},
             {"id": "3", "title": "Good Story by Author Name", "desc": "",
-             "length": "10:00"},
+             "runtime": 600},
         ]
         src = YoutubeChannelSource(
             channel_url="http://x",
@@ -309,7 +219,7 @@ class TestYoutubeChannelSourceIterateAll(unittest.TestCase):
 class TestYoutubePlaylistSourceIterateAll(unittest.TestCase):
     def test_iterate(self):
         videos = [
-            {"id": "1", "title": "OK", "desc": "", "length": "10:00"},
+            {"id": "1", "title": "OK", "desc": "", "runtime": 600},
         ]
         src = YoutubePlaylistSource(
             playlist_url="http://x",
@@ -340,57 +250,75 @@ class TestPreconfiguredChannels(unittest.TestCase):
         self.assertIn("DustyTome", src.channel_url)
 
 
-class TestIterChannelVideos(unittest.TestCase):
-    def test_yields_parsed_items(self):
-        item = {"richItemRenderer": {"content": {"videoRenderer": {
-            "videoId": "abc",
-            "title": {"runs": [{"text": "T"}]},
-            "lengthText": {"simpleText": "5:00"},
-            "thumbnail": {"thumbnails": [{"url": "x"}]},
-            "descriptionSnippet": {"runs": [{"text": "d"}]},
-        }}}}
-        fake_data = {"contents": {"twoColumnBrowseResultsRenderer": {"tabs": [
-            {"tabRenderer": {"content": {"richGridRenderer": {
-                "contents": [item]}}}},
-        ]}}}
-        with patch("audiobooker.scrappers.youtube._YTChannel") as Ch:
-            Ch.return_value.initial_data = fake_data
-            results = list(_iter_channel_videos("http://x"))
-        self.assertEqual(len(results), 1)
-
-    def test_skips_tabs_without_grid(self):
-        fake_data = {"contents": {"twoColumnBrowseResultsRenderer": {"tabs": [
-            {"tabRenderer": {"content": {}}},
-        ]}}}
-        with patch("audiobooker.scrappers.youtube._YTChannel") as Ch:
-            Ch.return_value.initial_data = fake_data
-            self.assertEqual(list(_iter_channel_videos("http://x")), [])
+def _renderer(video_id, title, length):
+    return {"richItemRenderer": {"content": {"videoRenderer": {
+        "videoId": video_id, "title": {"runs": [{"text": title}]},
+        "lengthText": {"simpleText": length},
+        "descriptionSnippet": {"runs": [{"text": "1897"}]},
+    }}}}
 
 
-class TestIterPlaylistVideos(unittest.TestCase):
-    def test_handles_exception(self):
-        with patch("audiobooker.scrappers.youtube._YTPlaylist",
-                   side_effect=Exception("fetch failed")):
-            self.assertEqual(list(_iter_playlist_videos("http://x")), [])
+def _channel_page(items):
+    data = {"contents": {"twoColumnBrowseResultsRenderer": {"tabs": [{"tabRenderer": {
+        "endpoint": {"commandMetadata": {"webCommandMetadata": {"url": "/@HorrorBabble/videos"}}},
+        "content": {"richGridRenderer": {"contents": items}},
+    }}]}}}
+    return f"<html><script>var ytInitialData = {json.dumps(data)};</script></html>"
 
-    def test_yields_videos(self):
-        item = {"playlistVideoRenderer": {
-            "videoId": "v1",
-            "title": {"runs": [{"text": "Ep"}]},
-            "lengthText": {"simpleText": "5:00"},
-            "thumbnail": {"thumbnails": [{"url": "x"}]},
-        }}
-        fake_data = {"contents": {"twoColumnBrowseResultsRenderer": {"tabs": [
-            {"tabRenderer": {"content": {"sectionListRenderer": {
-                "contents": [{"itemSectionRenderer": {"contents": [
-                    {"playlistVideoListRenderer": {"contents": [item]}}
-                ]}}]
-            }}}},
-        ]}}}
-        with patch("audiobooker.scrappers.youtube._YTPlaylist") as Pl:
-            Pl.return_value.initial_data = fake_data
-            results = list(_iter_playlist_videos("http://x"))
-        self.assertEqual(len(results), 1)
+
+def _listing(cls, page=None, error=None):
+    """The real tutubo class on a session that answers offline."""
+    session = MagicMock()
+    session.get.return_value = MagicMock(status_code=200, text=page, headers={})
+    session.get.side_effect = error
+    return lambda url: cls(url, session=session)
+
+
+def _channel(source, **answer):
+    with patch("audiobooker.scrappers.youtube._YTChannel", _listing(tutubo.Channel, **answer)):
+        return list(source.iterate_all())
+
+
+class TestYouTubeListings(unittest.TestCase):
+    def test_a_channel_gives_its_books(self):
+        page = _channel_page([_renderer("abc", "Dracula by Bram Stoker", "1:02:03"),
+                              _renderer("short", "A Short One by Bram Stoker", "1:00")])
+        for source in (HorrorBabble(), TheCybrarian()):
+            books = _channel(source, page=page)
+            book = books[0]
+            self.assertEqual(book.runtime, 3723)
+            self.assertEqual(book.streams, ["https://www.youtube.com/watch?v=abc"])
+            self.assertIn("Dracula", book.title)
+            self.assertEqual(book.year, 1897)
+
+    def test_a_failed_request_raises_with_its_cause(self):
+        error = OSError("refused")
+        with self.assertRaises(ScrappingError) as raised:
+            _channel(HorrorBabble(), error=error)
+        self.assertIs(raised.exception.__cause__, error)
+
+    def test_a_page_that_is_not_a_channel_raises(self):
+        with self.assertRaises(ScrappingError):
+            _channel(HorrorBabble(), page="<html>consent</html>")
+
+    def test_a_channel_page_without_videos_raises(self):
+        with self.assertRaises(ScrappingError):
+            _channel(HorrorBabble(), page=_channel_page([]))
+
+    def test_playlist_videos_without_titles_raise(self):
+        source = YoutubePlaylistSource(playlist_url="https://www.youtube.com/playlist?list=PL1")
+        listing = MagicMock()
+        listing.return_value.videos = [tutubo.Video("abc", duration_seconds=600)]
+        with patch("audiobooker.scrappers.youtube._YTPlaylist", listing):
+            with self.assertRaises(ScrappingError):
+                list(source.iterate_all())
+
+    def test_a_playlist_with_titles_gives_its_books(self):
+        source = YoutubePlaylistSource(playlist_url="https://www.youtube.com/playlist?list=PL1")
+        listing = MagicMock()
+        listing.return_value.videos = [tutubo.Video("abc", title="Dracula", duration_seconds=600)]
+        with patch("audiobooker.scrappers.youtube._YTPlaylist", listing):
+            self.assertEqual([(b.title, b.runtime) for b in source.iterate_all()], [("Dracula", 600)])
 
 
 if __name__ == "__main__":

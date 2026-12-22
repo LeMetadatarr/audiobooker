@@ -5,7 +5,7 @@ YouTube channel and playlist sources are optional and require `tutubo`:
 ```bash
 pip install audiobooker[youtube]
 # or
-pip install tutubo
+pip install "tutubo>=4.4.0a1"
 ```
 
 When installed, `TheCybrarian` and `HorrorBabble` are automatically added to
@@ -100,19 +100,21 @@ All standard `AudioBookSource` methods are supported:
 
 | Method | Behaviour |
 |---|---|
-| `iterate_all()` | Yields all videos from the channel's first page |
-| `iterate_popular()` | Same as `iterate_all()` (first page = most recent) |
+| `iterate_all()` | Yields the videos of the channel |
+| `iterate_popular()` | Same as `iterate_all()` |
 | `search_by_title(query)` | Fuzzy match against video titles |
 | `search_by_author(query)` | Fuzzy match against the configured authors list |
 | `search_by_tag(query)` | Fuzzy match against the configured tags list |
 
-### Implementation note
+### Listing and errors
 
-`iterate_all()` fetches only the **first page** of videos as returned by
-`tutubo.models.Channel.initial_data`. YouTube does not expose a simple
-pagination API without authentication, so deep channels are only partially
-covered. This is the same limitation that applies to all unauthenticated
-YouTube scraping.
+`iterate_all()` reads the videos of the channel through `tutubo.Channel.videos`,
+one page after the other, as far as the caller reads. It needs
+`tutubo>=4.4.0a1`.
+
+A listing that fails raises `audiobooker.exceptions.ScrappingError`, with the
+original error as its cause. A listing with no video that has a title raises it
+too.
 
 ## YoutubePlaylistSource
 
@@ -148,14 +150,10 @@ Same as `YoutubeChannelSource` but with `playlist_url` instead of `channel_url`:
 
 ### Methods
 
-Same interface as `YoutubeChannelSource`. `iterate_all()` yields all videos
-in the playlist in playlist order via `tutubo.models.Playlist.initial_data`.
+Same interface as `YoutubeChannelSource`.
 
-### Pagination
-
-YouTube's initial page for a playlist contains up to ~100 videos. Playlists
-beyond that limit are not paginated. Only the first page is fetched.
-Most audiobook playlists are well under this limit.
+`tutubo.Playlist` gives no titles for the videos of a playlist. Until it does,
+this source raises `ScrappingError` and lists no book.
 
 ## Using YouTube sources in unified search
 
