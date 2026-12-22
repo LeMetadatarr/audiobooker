@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.0a1) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.4a1...0.10.0a1)
+
+**Merged pull requests:**
+
+- feat: search a YouTube channel with its own search [\#43](https://github.com/LeMetadatarr/audiobooker/pull/43) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.9.4a1](https://github.com/LeMetadatarr/audiobooker/tree/0.9.4a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.3a1...0.9.4a1)
