@@ -29,13 +29,45 @@ from audiobooker.scrappers.librivox import Librivox
 - **Site:** librivox.org
 - **Catalogue:** ~18 000 books
 - **API:** REST JSON, the fastest source. No HTML scraping needed
-- **Native search:** title, author, narrator, tag (genre)
+- **Native search:** title and author. The API ignores narrator and tag, so
+  `search_by_narrator` and `search_by_tag` give no books
 - **Genres:** 30+
 - **Language:** many; normalised to ISO 639-1
 - **Streams:** direct MP3 archive URLs
 
-`search_by_narrator` and genre-based `search_by_tag` use API parameters.
-`iterate_all()` pages through the full catalogue via the REST API.
+### Title search
+
+`search_by_title` returns the books with exactly this title first, then the
+books whose title starts with it. It does not find words in the middle of a
+title: `Prejudice` does not find `Pride and Prejudice`. To find such a book, use
+`search_by_author`, or build a `BookIndex` and search it. LibriVox titles carry
+no leading English article, so `The Count of Monte Cristo` is searched as
+`Count of Monte Cristo`. A search gives at most 50 books for each request.
+
+### Author search
+
+The API matches the last name of an author. When the full query finds no author,
+`search_by_author` asks for its last word and keeps the books whose author has
+all the words of the query. `hg wells` finds H. G. Wells, and `charlotte bronte`
+finds Charlotte Brontë. It reads the first 50 books of that last name.
+
+`search` gives the title matches and then the author matches. An empty query
+gives nothing.
+
+The streams and chapters of a book come from the `sections` of the API answer.
+
+### Errors
+
+A request that fails raises `audiobooker.exceptions.ScrappingError`, with the
+original error as its cause: a timeout, a connection error, an HTTP error, or an
+answer that is not the API's JSON. The books that arrived before the error are
+already yielded. LibriVox answers HTTP 404 with `Audiobooks could not be found`
+when nothing matches and at the end of the catalogue. That answer is not an
+error.
+
+`BookIndex.build()` and `update()` pass the error on and keep the records of
+that source as they were. `audiobooker.search` logs a warning and returns the
+results of the other sources.
 
 ## LoyalBooks
 

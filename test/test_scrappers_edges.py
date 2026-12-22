@@ -290,14 +290,12 @@ class TestLibrivox(unittest.TestCase):
             calls["n"] += 1
             offset = params.get("offset", 0)
             if offset >= 60000:
-                return {"books": []}
+                return {}
             return {"books": [{"title": f"book{offset}", "sections": [],
                                "authors": [], "url_rss": ""}]}
 
         with patch("audiobooker.scrappers.librivox._api_get",
-                   side_effect=fake_api_get), \
-             patch("audiobooker.scrappers.librivox._section_streams",
-                   return_value=[]):
+                   side_effect=fake_api_get):
             books = list(Librivox().iterate_all(max_offset=100000))
         self.assertEqual(len(books), 1200)
         self.assertEqual(calls["n"], 1201)
@@ -305,9 +303,7 @@ class TestLibrivox(unittest.TestCase):
     def test_iterate_all_stops_at_max_offset(self):
         with patch("audiobooker.scrappers.librivox._api_get",
                    return_value={"books": [{"title": "x", "sections": [],
-                                            "authors": [], "url_rss": ""}]}), \
-             patch("audiobooker.scrappers.librivox._section_streams",
-                   return_value=[]):
+                                            "authors": [], "url_rss": ""}]}):
             books = list(Librivox().iterate_all(offset=0, max_offset=100))
         # offsets 0, 50, 100 => 3 pages before offset (150) exceeds max_offset
         self.assertEqual(len(books), 3)

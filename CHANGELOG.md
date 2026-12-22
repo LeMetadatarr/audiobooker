@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.9.3a1](https://github.com/LeMetadatarr/audiobooker/tree/0.9.3a1) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.2a1...0.9.3a1)
+
+**Merged pull requests:**
+
+- fix: raise on LibriVox failures and make title search work [\#36](https://github.com/LeMetadatarr/audiobooker/pull/36) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.9.2a1](https://github.com/LeMetadatarr/audiobooker/tree/0.9.2a1) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.1a2...0.9.2a1)
+
+**Merged pull requests:**
+
+- fix: list YouTube books with tutubo 4 [\#39](https://github.com/LeMetadatarr/audiobooker/pull/39) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.9.1a2](https://github.com/LeMetadatarr/audiobooker/tree/0.9.1a2) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.1a1...0.9.1a2)
+
+**Merged pull requests:**
+
+- ci: run the release-label workflow on pull\_request [\#42](https://github.com/LeMetadatarr/audiobooker/pull/42) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.9.1a1](https://github.com/LeMetadatarr/audiobooker/tree/0.9.1a1) (2026-09-01)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.0a8...0.9.1a1)

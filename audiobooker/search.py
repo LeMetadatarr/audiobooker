@@ -1,4 +1,5 @@
 """Unified parallel search across all audiobooker sources."""
+import logging
 import queue
 import threading
 import time
@@ -16,6 +17,7 @@ from audiobooker.scrappers.hpaudiotales import HPTalesAudioBooks
 from audiobooker.scrappers.stephenkingaudiobooks import StephenKingAudioBooks
 
 _SENTINEL = object()
+LOG = logging.getLogger(__name__)
 
 ALL_SOURCES: List[Type[AudioBookSource]] = [
     Librivox,
@@ -49,8 +51,8 @@ def _worker(source: AudioBookSource, method: str, query: Optional[str],
             count += 1
             if 0 < max_results <= count:
                 break
-    except Exception:
-        pass
+    except Exception as e:
+        LOG.warning("%s stopped: %s", source.source_name, e)
     finally:
         result_queue.put(_SENTINEL)
 
