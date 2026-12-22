@@ -139,12 +139,12 @@ class TestVideoToBook(unittest.TestCase):
         self.assertNotIn("DefaultTag", b.tags)
 
 
-class FakeYoutubeMixinSrc(YoutubeChannelSource):
+class FakeYoutubeMixinSrc(YoutubePlaylistSource):
     """Subclass that yields canned books so we can hit search methods."""
 
     def __init__(self, books):
         super().__init__(
-            channel_url="http://x",
+            playlist_url="http://x?list=1",
             authors=[],
             tags=[],
             language="en",
