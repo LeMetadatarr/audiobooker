@@ -4,7 +4,9 @@
 runs instantly without hitting any network after the initial build.
 
 ```bash
-pip install audiobooker   # no extra dependencies, uses stdlib sqlite3
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow audiobooker   # no extra dependencies, uses stdlib sqlite3
 ```
 
 ## When to use it
