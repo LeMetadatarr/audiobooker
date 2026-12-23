@@ -6,6 +6,7 @@ import threading
 
 import pytest
 import requests
+from bs4 import BeautifulSoup
 from urllib3.exceptions import ReadTimeoutError
 
 from audiobooker import utils
@@ -224,7 +225,7 @@ class Limited(Session):
         self.timeout = timeout
 
 
-@pytest.mark.parametrize("own, sent", [(120, [{}]), (None, [{"timeout": 30}])])
+@pytest.mark.parametrize("own, sent", [(120, [{"timeout": 120}]), (None, [{"timeout": 30}])])
 def test_the_time_limit_of_the_session_stays(monkeypatch, own, sent):
     session = Limited(own, Reply())
     monkeypatch.setattr(AudioBookSource, "session", session)
@@ -292,3 +293,32 @@ def test_a_proxy_whose_certificate_fails_is_asked_again_without_the_check(monkey
         assert "books.invalid" in caplog.text
     finally:
         server.close()
+
+
+def test_a_requests_session_with_a_timeout_passes_it_on(monkeypatch):
+    class Recorded(requests.Session):
+        sent = []
+
+        def get(self, url, **kwargs):
+            self.sent.append(kwargs)
+            return Reply()
+
+    session = Recorded()
+    session.timeout = 60  # requests itself never reads it
+    monkeypatch.setattr(AudioBookSource, "session", session)
+    assert utils.get_html(URL) == "<html>"
+    assert session.sent == [{"timeout": 60}]
+
+
+@pytest.mark.parametrize("module, name", [
+    ("audioanarchy", "AudioAnarchyAudioBook"),
+    ("darkerprojects", "DarkerProjectsAudioBook"),
+    ("goldenaudiobooks", "GoldenAudioBooksAudioBook"),
+    ("hpaudiotales", "HPTalesAudioBook"),
+    ("stephenkingaudiobooks", "StephenKingAudioBook"),
+])
+def test_parse_page_with_a_page_takes_no_request_arguments(module, name):
+    scrapper = importlib.import_module(f"audiobooker.scrappers.{module}")
+    page = BeautifulSoup("<html></html>", "html.parser")
+    with pytest.raises(TypeError, match="page"):
+        getattr(scrapper, name)(url=URL).parse_page(page, timout=5)
