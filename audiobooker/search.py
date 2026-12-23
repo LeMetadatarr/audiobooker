@@ -1,4 +1,5 @@
 """Unified parallel search across all audiobooker sources."""
+import contextvars
 import logging
 import queue
 import threading
@@ -6,6 +7,7 @@ import time
 from typing import Iterable, List, Optional, Type
 
 from audiobooker.base import AudioBook
+from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers import AudioBookSource
 from audiobooker.utils import score_book
 from audiobooker.scrappers.librivox import Librivox
@@ -39,7 +41,8 @@ except ImportError:
 
 def _worker(source: AudioBookSource, method: str, query: Optional[str],
             result_queue: queue.Queue, max_results: int,
-            stop: threading.Event) -> None:
+            stop: threading.Event, index: int, name: str) -> None:
+    error = None
     try:
         count = 0
         fn = getattr(source, method)
@@ -52,9 +55,10 @@ def _worker(source: AudioBookSource, method: str, query: Optional[str],
             if 0 < max_results <= count:
                 break
     except Exception as e:
-        LOG.warning("%s stopped: %s", source.source_name, e)
+        error = e
+        LOG.warning("%s stopped: %s", name, e)
     finally:
-        result_queue.put(_SENTINEL)
+        result_queue.put((_SENTINEL, index, error))
 
 
 def _parallel_search(method: str, query: Optional[str],
@@ -68,18 +72,22 @@ def _parallel_search(method: str, query: Optional[str],
 
     result_queue: queue.Queue = queue.Queue()
     stop_events = []
+    names = [source.instance_name for source in sources]
+    names = [n if names.count(n) == 1 else f"{n} #{i + 1}" for i, n in enumerate(names)]
 
-    for source in sources:
+    for index, source in enumerate(sources):
         stop = threading.Event()
         stop_events.append(stop)
         threading.Thread(
-            target=_worker,
-            args=(source, method, query, result_queue, max_per_source, stop),
+            target=contextvars.copy_context().run,
+            args=(_worker, source, method, query, result_queue, max_per_source, stop, index, names[index]),
             daemon=True,
         ).start()
 
     deadline = time.monotonic() + timeout if timeout is not None else None
     done = 0
+    running = dict(enumerate(names))
+    failed: dict = {}
     seen: set = set()
     collected: List[AudioBook] = []
 
@@ -87,6 +95,8 @@ def _parallel_search(method: str, query: Optional[str],
         if deadline is not None:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
+                LOG.warning("no full answer within %ss from: %s", timeout, ", ".join(running.values()))
+                failed.update(dict.fromkeys(running, f"no full answer within {timeout}s"))
                 for s in stop_events:
                     s.set()
                 break
@@ -97,8 +107,11 @@ def _parallel_search(method: str, query: Optional[str],
         else:
             item = result_queue.get()
 
-        if item is _SENTINEL:
+        if isinstance(item, tuple) and item[0] is _SENTINEL:
             done += 1
+            running.pop(item[1])
+            if item[2] is not None:
+                failed[item[1]] = item[2]
         else:
             if deduplicate:
                 key = hash(item)
@@ -114,6 +127,9 @@ def _parallel_search(method: str, query: Optional[str],
     if query is not None:
         collected.sort(key=lambda b: b.score, reverse=True)
     yield from collected
+    if sources and len(failed) == len(sources):
+        causes = "; ".join(f"{names[i]}: {cause}" for i, cause in sorted(failed.items()))
+        raise ScrappingError(f"all sources failed: {causes}")
 
 
 def search(query: str,
@@ -129,6 +145,10 @@ def search(query: str,
         max_per_source: Max results per source (0 = unlimited).
         timeout: Seconds before cancelling slow sources (default 30s).
         deduplicate: Skip books with identical title+author seen from another source.
+
+    Raises:
+        ScrappingError: all sources failed or did not finish in time. The books
+            that arrived are yielded first.
     """
     yield from _parallel_search("search", query, sources, max_per_source, timeout, deduplicate)
 

@@ -65,7 +65,7 @@ class DarkerProjects(WordPressSource):
                 if path and not ("?" in path or "." in path):
                     yield href
 
-        yield from self._books(posts())
+        yield from self._popular(posts())
 
     def _urls(self):
         return self._sitemap_urls(_SITEMAP)

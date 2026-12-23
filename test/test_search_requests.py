@@ -64,7 +64,7 @@ def _posts(name):
 
 def _listing(posts):
     articles = "".join(f'<article><h2><a href="{u}">{t}</a></h2></article>' for u, t in posts.items())
-    return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body>'
+    return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body></html>'
 
 
 def _urlset(urls):
@@ -212,7 +212,7 @@ def test_no_result_reads_the_search_and_then_each_listed_address_once(name):
 def test_the_site_is_asked_shorter_queries_without_a_leading_article():
     sent = ["zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz", "qqqq"]
     site = Site({f"{GOLDEN}/?s={q}": _fixture("golden_none") for q in sent})
-    site.pages[SITEMAPS["golden"]] = _urlset([])
+    site.pages[SITEMAPS["golden"]] = _urlset([GOLDEN])
     assert _run(GoldenAudioBooks, site, "search", "a zzzzzz of: qqqq") == []
     assert site.asked == [f"{GOLDEN}/?s={q}" for q in sent] + [SITEMAPS["golden"]]
 
@@ -362,7 +362,7 @@ def _anarchy(**pages):
     """The two sections of AudioAnarchy, with the recorded home page and book page."""
     urls = [f"{AA}/{a['href']}" for a in
             (d.find("a") for d in BeautifulSoup(_fixture("aa"), "html.parser").find_all("div", {"id": "album"}))]
-    radio = f'<div id="frame"><div id="album"><a href="one.html"></a></div></div>'
+    radio = f'<div id="frame"><div id="album"><a href="one.html"></a></div></div></html>'
     site = {AA: _fixture("aa"), f"{AA}/radio/": radio}
     site.update({u: _fixture("aa_book") for u in urls + [f"{AA}/radio/one.html"]})
     site.update(pages)
@@ -376,7 +376,7 @@ def test_audio_anarchy_reads_each_page_once_for_a_search():
     assert sorted(site.asked) == sorted([AA, f"{AA}/radio/", f"{AA}/radio/one.html"] + urls)
 
 
-@pytest.mark.parametrize("url", [AA, f"{AA}/radio/", f"{AA}/emma.html"])
+@pytest.mark.parametrize("url", [AA, f"{AA}/radio/"])
 @pytest.mark.parametrize("answer", [CHALLENGE, 503], ids=["challenge", "503"])
 def test_an_audio_anarchy_page_that_fails_raises(url, answer):
     _, site = _anarchy(**{url: answer})
@@ -434,18 +434,19 @@ def test_loyalbooks_finds_a_book_again_by_its_title(slug):
 
 @pytest.mark.parametrize("answer", [CHALLENGE, 503], ids=["challenge", "503"])
 def test_a_loyalbooks_feed_or_sitemap_that_fails_raises(answer):
-    feed = f"http://www.loyalbooks.com/book/dracula-by-bram-stoker/feed"
-    for url in (feed, f"{LOYAL}/sitemap.xml"):
-        site = Loyal()
-        site.pages[url] = answer
-        with pytest.raises(ScrappingError):
-            _run(LoyalBooks, site, "search", "dracula")
+    site = Loyal()
+    site.pages[f"{LOYAL}/sitemap.xml"] = answer
+    with pytest.raises(ScrappingError):
+        _run(LoyalBooks, site, "search", "dracula")
+    site = Loyal()
+    site.pages["http://www.loyalbooks.com/book/dracula-by-bram-stoker/feed"] = answer
+    assert len(_run(LoyalBooks, site, "search", "dracula")) == 3
 
 
 def test_loyalbooks_popular_reads_each_feed_once():
     url = f"{LOYAL}/book/dracula-by-bram-stoker"
     site = Loyal({"dracula-by-bram-stoker": "Dracula"})
-    site.pages[LOYAL] = 3 * '<a href="/book/dracula-by-bram-stoker">x</a>'
+    site.pages[LOYAL] = 3 * '<a href="/book/dracula-by-bram-stoker">x</a>' + "</html>"
     assert len(_run(LoyalBooks, site, "iterate_popular")) == 1
     assert site.asked == [LOYAL, f"{url}/feed"]
 
@@ -558,11 +559,10 @@ def test_loyalbooks_leaves_no_request_running_when_the_caller_stops():
     assert site.running == 0
 
 
-def test_a_feed_that_fails_in_a_later_batch_raises():
+def test_a_feed_that_fails_in_a_later_batch_costs_that_book_only():
     site = Slow(12)
     site.pages[f"{site.urls[9]}/feed"] = 503
-    with pytest.raises(ScrappingError):
-        _run(LoyalBooks, site, "search", "emma")
+    assert len(_run(LoyalBooks, site, "search", "emma")) == 11
 
 
 def test_loyalbooks_reads_every_short_address_when_no_book_is_a_hit():

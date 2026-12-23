@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.1.0a1](https://github.com/LeMetadatarr/audiobooker/tree/1.1.0a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.0.2a1...1.1.0a1)
+
+**Merged pull requests:**
+
+- feat: skipped\_pages\(\) tells a caller which book pages a listing left out [\#60](https://github.com/LeMetadatarr/audiobooker/pull/60) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.0.2a1](https://github.com/LeMetadatarr/audiobooker/tree/1.0.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.0.1a1...1.0.2a1)
+
+**Merged pull requests:**
+
+- fix: end index update with exit code 1 after a skipped page [\#56](https://github.com/LeMetadatarr/audiobooker/pull/56) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.0.1a1](https://github.com/LeMetadatarr/audiobooker/tree/1.0.1a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.0.0a1...1.0.1a1)
+
+**Merged pull requests:**
+
+- fix: keep the books beside one bad page, and raise in the helpers [\#55](https://github.com/LeMetadatarr/audiobooker/pull/55) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.0.0a1](https://github.com/LeMetadatarr/audiobooker/tree/1.0.0a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.2a1...1.0.0a1)
+
+**Breaking changes:**
+
+- build!: require Python 3.11 or later [\#53](https://github.com/LeMetadatarr/audiobooker/pull/53) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.10.2a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.1a1...0.10.2a1)
+
+**Merged pull requests:**
+
+- fix: keep the hits of a search when one request fails [\#49](https://github.com/LeMetadatarr/audiobooker/pull/49) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.10.1a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.1a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.0a1...0.10.1a1)

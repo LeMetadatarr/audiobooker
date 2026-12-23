@@ -3,6 +3,8 @@ import random
 import re
 
 from bs4 import BeautifulSoup
+
+from audiobooker.exceptions import ScrappingError
 from rapidfuzz import fuzz
 
 # sitemapparser logs.critical when get_urls/get_sitemaps is called on the wrong
@@ -45,13 +47,18 @@ def random_user_agent():
 
 def get_html(url, **kwargs):
     from audiobooker.scrappers import AudioBookSource
+    session = AudioBookSource.session
     try:
-        return AudioBookSource.session.get(url, **kwargs).text
-    except Exception:
         try:
-            return AudioBookSource.session.get(url, verify=False, **kwargs).text
+            resp = session.get(url, **kwargs)
         except Exception:
+            resp = session.get(url, verify=False, **kwargs)
+        if resp.status_code in (404, 410):
             return None
+        resp.raise_for_status()
+    except Exception as exc:
+        raise ScrappingError(f"request failed for {url}: {exc}") from exc
+    return resp.text
 
 
 def get_soup(url, **kwargs):
@@ -180,19 +187,27 @@ def iter_sitemap_urls(url: str):
     """Yield every leaf URL from a sitemap or sitemap index, recursively.
 
     Handles both <urlset> (plain sitemap) and <sitemapindex> transparently
-    without logging noise.  Silently skips URLs that fail to fetch or parse.
+    without logging noise. A sitemap that cannot be read raises
+    :class:`ScrappingError`, after the URLs of the other sitemaps.
     """
     from sitemapparser import SiteMapParser
-    try:
+    failed = []
+    try:  # the entries are parsed as they are read
         sm = SiteMapParser(url)
-    except Exception:
-        return
-    if sm.has_urls():
-        for u in sm.get_urls():
-            yield str(u)
-    elif sm.has_sitemaps():
-        for child in sm.get_sitemaps():
-            yield from iter_sitemap_urls(str(child.loc))
+        if sm.has_urls():
+            for u in sm.get_urls():
+                yield str(u)
+        elif sm.has_sitemaps():
+            for child in sm.get_sitemaps():
+                try:
+                    yield from iter_sitemap_urls(str(child.loc))
+                except ScrappingError as exc:
+                    failed.append(str(exc))
+    except Exception as exc:
+        failed.append(f"sitemap {url} could not be read: {exc}")
+        raise ScrappingError("; ".join(failed)) from exc
+    if failed:
+        raise ScrappingError("; ".join(failed))
 
 
 def check_url_availability(url: str, timeout: int = 5) -> bool:

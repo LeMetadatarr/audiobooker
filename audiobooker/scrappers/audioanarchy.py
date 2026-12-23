@@ -5,7 +5,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers import AudioBookSource, _check_end, _Failures
 from audiobooker.utils import get_soup, fuzzy_match
 
 _BASE = "https://www.audioanarchy.org"
@@ -58,9 +58,10 @@ class AudioAnarchy(AudioBookSource):
         soup = BeautifulSoup(resp.text, "html.parser")
         if not soup.find("div", {"id": "frame"}):
             raise ScrappingError(f"{url} did not give the expected page, maybe a bot challenge")
+        soup.text_read = resp.text
         return soup
 
-    def _section(self, section_url, tags):
+    def _section(self, section_url, tags, failed):
         soup = self._page(section_url)
         entries = soup.find_all("div", {"id": "album"}) if soup else []
         if not entries:
@@ -72,26 +73,35 @@ class AudioAnarchy(AudioBookSource):
             if not a:
                 continue
             url = urljoin(base, a["href"].lstrip("/"))
-            page = self._page(url)
+            try:
+                page = self._page(url)
+                failed.ok(page is not None)
+            except ScrappingError as exc:
+                failed.skip(url, exc)
+                continue
             if page:
                 yield AudioAnarchyAudioBook(
                     url=url,
                     image=_BASE + "/" + img["src"].lstrip("/") if img else "",
                     tags=tags,
                 ).parse_page(page)
+        _check_end(section_url, soup.text_read)
+
+    def _catalogue(self, failed):
+        for url, tags in ((_BASE, ["Anarchy"]), (_BASE + "/radio/", ["Anarchy", "Radio Drama"])):
+            for b in failed.part(url, self._section(url, tags, failed)):
+                yield self._tag(b)
 
     def iterate_all(self):
-        for b in self._section(_BASE, ["Anarchy"]):
-            yield self._tag(b)
-        for b in self._section(_BASE + "/radio/", ["Anarchy", "Radio Drama"]):
-            yield self._tag(b)
+        failed = _Failures()
+        yield from self._catalogue(failed)
+        failed.raise_if_any()
 
     def search(self, query):
         # one pass: the base search reads every page once for each field
-        for b in self.iterate_all():
-            if (fuzzy_match(query, b.title) or self._by_author(query, b)
-                    or any(fuzzy_match(query, t) for t in b.tags)):
-                yield b
+        yield from self._filtered(
+            lambda b: (fuzzy_match(query, b.title) or self._by_author(query, b)
+                       or any(fuzzy_match(query, t) for t in b.tags)))
 
     def iterate_popular(self):
         # Front page listing is already the curated catalogue
