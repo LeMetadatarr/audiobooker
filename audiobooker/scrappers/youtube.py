@@ -27,7 +27,8 @@ def _require_tutubo():
     if not _TUTUBO_AVAILABLE:
         raise ImportError(
             "tutubo is required for YouTube sources. "
-            "Install it with: uv pip install --prerelease=allow 'audiobooker[youtube]'"
+            "Install it with: uv pip install --prerelease=allow 'audiobooker[youtube]' "
+            "(without uv: pip install --pre 'audiobooker[youtube]')"
         )
 
 

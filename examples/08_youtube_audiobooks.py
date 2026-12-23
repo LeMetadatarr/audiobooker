@@ -9,7 +9,8 @@ try:
     )
     from audiobooker.base import BookAuthor
 except ImportError:
-    print("youtube dependencies not installed. Run: uv pip install --prerelease=allow 'audiobooker[youtube]'")
+    print("youtube dependencies not installed. Run: uv pip install --prerelease=allow 'audiobooker[youtube]' "
+          "(without uv: pip install --pre 'audiobooker[youtube]')")
     raise SystemExit(1)
 
 # Pre-configured channels
