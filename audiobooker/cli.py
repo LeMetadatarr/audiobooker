@@ -28,7 +28,7 @@ import click
 from audiobooker.cache import (
     clear_cache, download, is_cached, list_cached, cached_paths, play,
 )
-from audiobooker.index import BookIndex, _resolve_sources, _default_sources
+from audiobooker.index import BookIndex, _resolve_sources
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +156,7 @@ def cmd_search(query, method, n, min_score, source, language,
                min_duration, max_duration, timeout, verbose):
     """Live search across all web sources."""
     from audiobooker import search as live_search
+    from audiobooker.exceptions import ScrappingError
     from audiobooker.scrappers.librivox import Librivox
     from audiobooker.scrappers.loyalbooks import LoyalBooks
     from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
@@ -164,20 +165,23 @@ def cmd_search(query, method, n, min_score, source, language,
 
     sources = [Librivox(), LoyalBooks(), AudioAnarchy(), DarkerProjects(), GoldenAudioBooks()]
     count = 0
-    for book in live_search(query, sources=sources, timeout=timeout,
-                            max_per_source=n):
-        if source and book.source != source:
-            continue
-        if language and book.language != language:
-            continue
-        if min_duration and book.runtime < min_duration:
-            continue
-        if max_duration and book.runtime > max_duration:
-            continue
-        _print_book(book, verbose)
-        count += 1
-        if count >= n:
-            break
+    try:
+        for book in live_search(query, sources=sources, timeout=timeout,
+                                max_per_source=n):
+            if source and book.source != source:
+                continue
+            if language and book.language != language:
+                continue
+            if min_duration and book.runtime < min_duration:
+                continue
+            if max_duration and book.runtime > max_duration:
+                continue
+            _print_book(book, verbose)
+            count += 1
+            if count >= n:
+                break
+    except ScrappingError as exc:
+        raise click.ClickException(str(exc)) from exc
     if not count:
         click.echo("No results.")
 
@@ -200,7 +204,9 @@ def cmd_index(ctx, db):
               help="Source names (default: all web sources)")
 @click.pass_context
 def index_build(ctx, sources):
-    """Clear and rebuild the index for the given sources."""
+    """Rebuild the index for the given sources.
+
+    With a skipped book page the old records stay, and the exit code is 1."""
     db = ctx.obj["db"]
     src_list = _resolve_sources(sources) if sources else None
     idx = _open_index(db)
@@ -208,6 +214,9 @@ def index_build(ctx, sources):
     total = idx.build(sources=src_list)
     idx.close()
     click.echo(f"Done. {total} books indexed.")
+    if idx.skipped_pages:
+        click.echo(f"{idx.skipped_pages} page(s) skipped: old records are kept.")
+        sys.exit(1)
 
 
 @cmd_index.command("update")
@@ -215,7 +224,9 @@ def index_build(ctx, sources):
               help="Source names (default: all + followed YouTube sources)")
 @click.pass_context
 def index_update(ctx, sources):
-    """Add new books without clearing existing records."""
+    """Add new books without clearing existing records.
+
+    With a skipped book page the exit code is 1."""
     db = ctx.obj["db"]
     src_list = _resolve_sources(sources) if sources else None
     idx = _open_index(db)
@@ -223,6 +234,9 @@ def index_update(ctx, sources):
     total = idx.update(sources=src_list)
     idx.close()
     click.echo(f"Done. {total} new books added.")
+    if idx.skipped_pages:
+        click.echo(f"{idx.skipped_pages} page(s) skipped.")
+        sys.exit(1)
 
 
 @cmd_index.command("stats")

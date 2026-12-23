@@ -1,26 +1,21 @@
 from dataclasses import dataclass
 
 from audiobooker.base import AudioBook, BookAuthor
-from audiobooker.scrappers import AudioBookSource
-from audiobooker.utils import get_soup, normalize_name, iter_sitemap_urls
+from audiobooker.scrappers.wordpress import WordPressSource
+from audiobooker.utils import get_soup, normalize_name
 
-_ROOT_SITEMAP = "https://goldenaudiobook.co/sitemap.xml"
-_FRONT_PAGE = "https://goldenaudiobook.co"
-
-
-def _iter_post_sitemaps():
-    """Yield all post-sitemap leaf URLs from the root sitemap index."""
-    for url in iter_sitemap_urls(_ROOT_SITEMAP):
-        if "post-sitemap" in url:
-            yield url
+_ROOT_SITEMAP = "https://goldenaudiobooks.com/sitemap_index.xml"
+_FRONT_PAGE = "https://goldenaudiobooks.com"
 
 
 @dataclass
 class GoldenAudioBooksAudioBook:
     url: str
 
-    def parse_page(self):
-        soup = get_soup(self.url)
+    def parse_page(self, soup=None, **request):
+        if soup is not None and request:
+            raise TypeError(f"parse_page() takes {list(request)} only without a page")
+        soup = soup or get_soup(self.url, **request)  # timeout= and the like
         if not soup:
             return None
 
@@ -59,36 +54,24 @@ class GoldenAudioBooksAudioBook:
         )
 
 
-class GoldenAudioBooks(AudioBookSource):
+class GoldenAudioBooks(WordPressSource):
+    base_url = _FRONT_PAGE
+
+    def read_book(self, url, soup):
+        return GoldenAudioBooksAudioBook(url=url).parse_page(soup)
 
     def iterate_popular(self):
         """Yield books featured on the front page (curated selection)."""
-        soup = get_soup(_FRONT_PAGE)
-        if not soup:
-            return
-        seen = set()
-        for a in soup.find_all("a", href=True):
-            href = str(a["href"])
-            if _FRONT_PAGE not in href or href in seen:
-                continue
-            # Front page book links contain a slug-style path with no query string
-            path = href.replace(_FRONT_PAGE, "").strip("/")
-            if not path or "?" in path or "." in path or "/" in path:
-                continue
-            seen.add(href)
-            try:
-                book = GoldenAudioBooksAudioBook(url=href).parse_page()
-                if book:
-                    yield self._tag(book)
-            except Exception:
-                continue
+        def posts():
+            for href in self._links():
+                # a book link has a slug-style path with no query string
+                path = href.replace(_FRONT_PAGE, "").strip("/")
+                if path and not ("?" in path or "." in path or "/" in path):
+                    yield href
 
-    def iterate_all(self):
-        for sitemap_url in _iter_post_sitemaps():
-            for url in iter_sitemap_urls(sitemap_url):
-                try:
-                    book = GoldenAudioBooksAudioBook(url=url).parse_page()
-                    if book:
-                        yield self._tag(book)
-                except Exception:
-                    continue
+        yield from self._popular(posts())
+
+    def _urls(self):
+        skipped = ("/category/", "/tag/", "/author/", "/page/", "/wp-content/")
+        return (url for url in self._sitemap_urls(_ROOT_SITEMAP)
+                if not any(p in url for p in skipped) and url.rstrip("/") != _FRONT_PAGE)

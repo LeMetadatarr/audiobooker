@@ -3,13 +3,14 @@
 YouTube channel and playlist sources are optional and require `tutubo`:
 
 ```bash
-pip install audiobooker[youtube]
+uv pip install --prerelease=allow audiobooker[youtube]
 # or
-pip install tutubo
+uv pip install --prerelease=allow "tutubo>=4.11.0a1"
 ```
 
-When installed, `TheCybrarian`, `HorrorBabble`, and `TheDustyTome` are
-automatically added to `ALL_SOURCES` and participate in every `search*()` call.
+When installed, `TheCybrarian` and `HorrorBabble` are automatically added to
+`ALL_SOURCES` and participate in every `search*()` call. `TheDustyTome` is not
+in `ALL_SOURCES`; pass it explicitly via `sources=` (see below).
 
 ## Pre-configured channels
 
@@ -44,7 +45,7 @@ for book in HorrorBabble().search_by_title("Lovecraft"):
 - Channel: [@HorrorBabble](https://www.youtube.com/@HorrorBabble)
 - Authors: `BookAuthor(last_name="Various")`
 - Tags: Horror, Lovecraft, Weird Fiction, Short Stories
-- `min_runtime`: 300 s (5 minutes — filters out shorts and trailers)
+- `min_runtime`: 300 s (5 minutes, filters out shorts and trailers)
 
 ### TheDustyTome
 
@@ -60,8 +61,8 @@ for book in TheDustyTome().iterate_all():
 
 - Channel: [@TheDustyTome](https://www.youtube.com/@TheDustyTome)
 - Authors: extracted per-video (falls back to empty)
-- Tags: Classic Literature, Fantasy, Audiobook
-- `min_runtime`: 300 s
+- Tags: Classic Literature, Horror, Weird Fiction, Audiobook
+- `min_runtime`: 600 s (10 minutes)
 
 ## YoutubeChannelSource
 
@@ -99,19 +100,21 @@ All standard `AudioBookSource` methods are supported:
 
 | Method | Behaviour |
 |---|---|
-| `iterate_all()` | Yields all videos from the channel's first page |
-| `iterate_popular()` | Same as `iterate_all()` (first page = most recent) |
+| `iterate_all()` | Yields the videos of the channel |
+| `iterate_popular()` | Same as `iterate_all()` |
 | `search_by_title(query)` | Fuzzy match against video titles |
 | `search_by_author(query)` | Fuzzy match against the configured authors list |
 | `search_by_tag(query)` | Fuzzy match against the configured tags list |
 
-### Implementation note
+### Listing and errors
 
-`iterate_all()` fetches only the **first page** of videos as returned by
-`tutubo.models.Channel.initial_data`. YouTube does not expose a simple
-pagination API without authentication, so deep channels are only partially
-covered. This is the same limitation that applies to all unauthenticated
-YouTube scraping.
+`iterate_all()` reads the videos of the channel through `tutubo.Channel.videos`,
+one page after the other, as far as the caller reads. It needs
+`tutubo>=4.11.0a1`.
+
+A listing that fails raises `audiobooker.exceptions.ScrappingError`, with the
+original error as its cause. A listing with no video that has a title raises it
+too.
 
 ## YoutubePlaylistSource
 
@@ -147,14 +150,10 @@ Same as `YoutubeChannelSource` but with `playlist_url` instead of `channel_url`:
 
 ### Methods
 
-Same interface as `YoutubeChannelSource`. `iterate_all()` yields all videos
-in the playlist in playlist order via `tutubo.models.Playlist.initial_data`.
+Same interface as `YoutubeChannelSource`.
 
-### Pagination
-
-YouTube's initial page for a playlist contains up to ~100 videos. Playlists
-beyond that limit are not currently paginated — only the first page is fetched.
-Most audiobook playlists are well under this limit.
+`tutubo.Playlist` gives no titles for the videos of a playlist. Until it does,
+this source raises `ScrappingError` and lists no book.
 
 ## Using YouTube sources in unified search
 
@@ -179,5 +178,28 @@ for book in search("Dunwich", sources=[TheCybrarian(), my_playlist], timeout=20)
 
 YouTube sources produce `streams` containing YouTube watch URLs
 (`https://www.youtube.com/watch?v=VIDEO_ID`). These are not direct audio
-streams — a downstream player must resolve them (e.g. via `yt-dlp`).
-`has_live_streams()` will return True for any reachable watch URL.
+streams. A downstream player must resolve them, for example with `yt-dlp`.
+`has_live_streams()` returns `True` for any reachable watch URL.
+
+---
+[← Sources](sources.md) · [Home](README.md) · [Local Index →](index.md)
+
+## Requests
+
+A channel source asks the search of the channel. A search without a match costs
+one or two requests. It stops after 30 results in a row that do not match.
+YouTube picks the candidates, so a misspelled query can find nothing. The books
+of a search are the same as those of `iterate_all`.
+
+A query that matches a configured author, tag or narrator of the source can
+match any book. Such a search gives the hits of the channel search first, then
+the other matches of the listing, each book once. A caller that stops at the
+first hits of the channel search does not read the listing.
+
+A search on a playlist source reads the whole listing. There, and on a channel
+for a query that matches no configured value, `search` gives the title matches as it finds them, then the author matches, then
+the tag matches.
+
+A listing or search that fails before its first video is asked again once, after
+two seconds. When the channel search fails, a warning is logged and the search
+reads the listing, each book once. A listing that fails raises `ScrappingError`.

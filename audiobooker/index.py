@@ -36,13 +36,18 @@ CLI
 """
 
 import json
+import logging
 import sqlite3
+import sys
 import time
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from audiobooker.base import AudioBook, BookAuthor, AudiobookNarrator
+from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor, AudiobookNarrator
+from audiobooker.scrappers import skipped_pages
 from audiobooker.utils import score_book
+
+LOG = logging.getLogger(__name__)
 
 _DEFAULT_DB = Path("~/.audiobooker/index.db").expanduser()
 
@@ -79,6 +84,12 @@ CREATE TABLE IF NOT EXISTS books (
     tags          TEXT DEFAULT '[]',
     authors       TEXT DEFAULT '[]',
     narrator      TEXT,
+    narrators     TEXT DEFAULT '[]',
+    genres        TEXT DEFAULT '[]',
+    codec         TEXT DEFAULT '',
+    bitrate       TEXT DEFAULT '',
+    external_ids  TEXT DEFAULT '{}',
+    chapters      TEXT DEFAULT '[]',
     -- Flattened plaintext copies for FTS indexing
     authors_text  TEXT DEFAULT '',
     tags_text     TEXT DEFAULT '',
@@ -88,7 +99,7 @@ CREATE INDEX IF NOT EXISTS idx_hash     ON books (hash);
 CREATE INDEX IF NOT EXISTS idx_source   ON books (source);
 CREATE INDEX IF NOT EXISTS idx_language ON books (language);
 
--- FTS5 content table — kept in sync via _fts_insert / _fts_delete helpers.
+-- FTS5 content table — kept in sync via _fts_rebuild / _fts_insert_ids.
 -- Columns mirror the four searchable text fields; rowid links to books.id.
 CREATE VIRTUAL TABLE IF NOT EXISTS books_fts USING fts5(
     title,
@@ -142,6 +153,16 @@ def _book_to_row(book: AudioBook) -> dict:
                                       "last_name":  a.last_name}
                                      for a in book.authors]),
         "narrator":      narrator_json,
+        "narrators":     json.dumps([{"first_name": n.first_name,
+                                      "last_name":  n.last_name}
+                                     for n in book.narrators]),
+        "genres":        json.dumps(book.genres),
+        "codec":         book.codec,
+        "bitrate":       book.bitrate,
+        "external_ids":  json.dumps(book.external_ids),
+        "chapters":      json.dumps([{"title": c.title, "offset": c.offset,
+                                      "runtime": c.runtime, "stream": c.stream,
+                                      "image": c.image} for c in book.chapters]),
         "authors_text":  _flatten_authors(book),
         "tags_text":     _flatten_tags(book),
         "narrator_text": _flatten_narrator(book),
@@ -153,6 +174,10 @@ def _row_to_book(row: sqlite3.Row) -> AudioBook:
     narrator = None
     if row["narrator"]:
         narrator = AudiobookNarrator(**json.loads(row["narrator"]))
+    narrators = [AudiobookNarrator(**n) for n in json.loads(row["narrators"])] \
+        if row["narrators"] else []
+    chapters = [AudioBookChapter(**c) for c in json.loads(row["chapters"])] \
+        if row["chapters"] else []
     return AudioBook(
         title=row["title"],
         description=row["description"],
@@ -165,6 +190,12 @@ def _row_to_book(row: sqlite3.Row) -> AudioBook:
         tags=json.loads(row["tags"]),
         authors=authors,
         narrator=narrator,
+        narrators=narrators,
+        genres=json.loads(row["genres"]) if row["genres"] else [],
+        codec=row["codec"] or "",
+        bitrate=row["bitrate"] or "",
+        external_ids=json.loads(row["external_ids"]) if row["external_ids"] else {},
+        chapters=chapters,
     )
 
 
@@ -219,7 +250,11 @@ class BookIndex:
     # ------------------------------------------------------------------
 
     def build(self, sources=None, progress: bool = True) -> int:
-        """Clear records for the given sources and repopulate from scratch.
+        """Replace the records of the given sources with what they list.
+
+        A source that raises keeps its records. A source that skips a book page
+        keeps the records that it did not give again. ``skipped_pages`` then
+        holds how many pages the call skipped.
 
         Rebuilds the FTS index after each source completes.
 
@@ -228,27 +263,33 @@ class BookIndex:
         if sources is None:
             sources = _default_sources()
         total = 0
+        self.skipped_pages = 0
         for source in sources:
             name = source.__class__.__name__
-            # Delete existing books for this source and their FTS entries
-            ids = [r[0] for r in self._con.execute(
-                "SELECT id FROM books WHERE source = ?", (name,)
-            ).fetchall()]
-            if ids:
-                self._fts_delete_ids(ids)
-                self._con.execute("DELETE FROM books WHERE source = ?", (name,))
-            self._con.commit()
-
             count = 0
             t0 = time.monotonic()
-            for book in source.iterate_all():
-                self._upsert(book)
-                count += 1
-                if progress and count % 50 == 0:
-                    print(f"  {name}: {count} books…", end="\r", flush=True)
-            self._con.commit()
-            # Rebuild FTS for this source's rows
-            self._fts_rebuild()
+            # One transaction: a failure keeps the records of the last complete
+            # build, and the FTS index that goes with them.
+            try:
+                stale = {row[0] for row in self._con.execute(
+                    "SELECT id FROM books WHERE source = ?", (name,))}
+                with skipped_pages() as skipped:
+                    for book in source.iterate_all():
+                        stale.discard(self._upsert(book))
+                        count += 1
+                        if progress and count % 50 == 0:
+                            print(f"  {name}: {count} books…", end="\r", flush=True)
+                self.skipped_pages += len(skipped)
+                if skipped:
+                    LOG.warning("%s: %d page(s) skipped, so no old record is removed",
+                                name, len(skipped))
+                else:
+                    self._con.executemany("DELETE FROM books WHERE id = ?",
+                                          [(ident,) for ident in stale])
+                self._fts_rebuild()
+            except BaseException:
+                self._con.rollback()
+                raise
             elapsed = time.monotonic() - t0
             if progress:
                 print(f"  {name}: {count} books indexed in {elapsed:.1f}s")
@@ -262,24 +303,31 @@ class BookIndex:
         When ``sources`` is ``None``, also includes any channels/playlists
         registered via ``follow()``.
 
+        ``skipped_pages`` then holds how many book pages the call skipped.
+
         Returns the number of new books inserted.
         """
         if sources is None:
             sources = _default_sources() + self._followed_as_sources()
         total = 0
+        self.skipped_pages = 0
         for source in sources:
             name = source.__class__.__name__
             count = 0
             t0 = time.monotonic()
             new_ids = []
-            for book in source.iterate_all():
-                row_id = self._upsert_if_new(book)
-                if row_id is not None:
-                    new_ids.append(row_id)
-                    count += 1
-            if new_ids:
-                self._con.commit()
+            try:
+                with skipped_pages() as skipped:
+                    for book in source.iterate_all():
+                        row_id = self._upsert_if_new(book)
+                        if row_id is not None:
+                            new_ids.append(row_id)
+                            count += 1
+                self.skipped_pages += len(skipped)
                 self._fts_insert_ids(new_ids)
+            except BaseException:
+                self._con.rollback()
+                raise
             elapsed = time.monotonic() - t0
             if progress:
                 print(f"  {name}: {count} new books in {elapsed:.1f}s")
@@ -292,16 +340,18 @@ class BookIndex:
 
     def _upsert(self, book: AudioBook):
         row = _book_to_row(book)
-        self._con.execute("""
+        return self._con.execute("""
             INSERT OR REPLACE INTO books
               (hash, title, description, image, language, year, runtime,
-               source, streams, tags, authors, narrator,
+               source, streams, tags, authors, narrator, narrators,
+               genres, codec, bitrate, external_ids, chapters,
                authors_text, tags_text, narrator_text)
             VALUES
               (:hash, :title, :description, :image, :language, :year, :runtime,
-               :source, :streams, :tags, :authors, :narrator,
+               :source, :streams, :tags, :authors, :narrator, :narrators,
+               :genres, :codec, :bitrate, :external_ids, :chapters,
                :authors_text, :tags_text, :narrator_text)
-        """, row)
+        """, row).lastrowid
 
     def _upsert_if_new(self, book: AudioBook) -> Optional[int]:
         """Insert book if not already present. Returns new rowid or None."""
@@ -315,11 +365,13 @@ class BookIndex:
         cur = self._con.execute("""
             INSERT INTO books
               (hash, title, description, image, language, year, runtime,
-               source, streams, tags, authors, narrator,
+               source, streams, tags, authors, narrator, narrators,
+               genres, codec, bitrate, external_ids, chapters,
                authors_text, tags_text, narrator_text)
             VALUES
               (:hash, :title, :description, :image, :language, :year, :runtime,
-               :source, :streams, :tags, :authors, :narrator,
+               :source, :streams, :tags, :authors, :narrator, :narrators,
+               :genres, :codec, :bitrate, :external_ids, :chapters,
                :authors_text, :tags_text, :narrator_text)
         """, row)
         return cur.lastrowid
@@ -329,26 +381,16 @@ class BookIndex:
     # ------------------------------------------------------------------
 
     def _fts_rebuild(self):
-        """Rebuild the entire FTS index from the books table."""
+        """Rebuild the entire FTS index from the books table, and commit."""
         self._con.execute("INSERT INTO books_fts(books_fts) VALUES('rebuild')")
         self._con.commit()
 
     def _fts_insert_ids(self, ids: List[int]):
-        """Insert specific book rows into FTS by their rowid."""
+        """Insert specific book rows into FTS by their rowid, and commit."""
         for row_id in ids:
             self._con.execute("""
                 INSERT INTO books_fts(rowid, title, authors_text, tags_text, narrator_text)
                 SELECT id, title, authors_text, tags_text, narrator_text
-                FROM books WHERE id = ?
-            """, (row_id,))
-        self._con.commit()
-
-    def _fts_delete_ids(self, ids: List[int]):
-        """Remove specific rows from FTS before deleting from main table."""
-        for row_id in ids:
-            self._con.execute("""
-                INSERT INTO books_fts(books_fts, rowid, title, authors_text, tags_text, narrator_text)
-                SELECT 'delete', id, title, authors_text, tags_text, narrator_text
                 FROM books WHERE id = ?
             """, (row_id,))
         self._con.commit()
@@ -810,12 +852,20 @@ def main():
         print("Building index…")
         total = idx.build(sources=sources)
         print(f"Done. {total} books indexed.")
+        if idx.skipped_pages:
+            print(f"{idx.skipped_pages} page(s) skipped: old records are kept.")
+            idx.close()
+            sys.exit(1)
 
     elif args.cmd == "update":
         sources = _resolve_sources(args.sources) if args.sources else None
         print("Updating index…")
         total = idx.update(sources=sources)
         print(f"Done. {total} new books added.")
+        if idx.skipped_pages:
+            print(f"{idx.skipped_pages} page(s) skipped.")
+            idx.close()
+            sys.exit(1)
 
     elif args.cmd == "follow":
         idx.follow(args.url, kind=args.kind, name=args.name,

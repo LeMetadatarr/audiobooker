@@ -1,159 +1,85 @@
 """YouTube channel/playlist scraper (optional dependency: tutubo).
 
-Usage requires `pip install audiobooker[youtube]` or `pip install tutubo`.
+Usage requires `uv pip install --prerelease=allow 'audiobooker[youtube]'` or `uv pip install --prerelease=allow tutubo`.
 """
+import logging
 import re
+import time
 from dataclasses import dataclass, field
 from typing import List, Optional
 
 from audiobooker.base import AudioBook, BookAuthor
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.exceptions import ScrappingError
+from audiobooker.scrappers import AudioBookSource, _book_key
 from audiobooker.utils import fuzzy_match
 
 try:
-    from tutubo.models import Channel as _YTChannel, Playlist as _YTPlaylist
+    from tutubo import Channel as _YTChannel, Playlist as _YTPlaylist
     _TUTUBO_AVAILABLE = True
 except ImportError:
     _TUTUBO_AVAILABLE = False
+
+
+LOG = logging.getLogger(__name__)
 
 
 def _require_tutubo():
     if not _TUTUBO_AVAILABLE:
         raise ImportError(
             "tutubo is required for YouTube sources. "
-            "Install it with: pip install tutubo"
+            "Install it with: uv pip install --prerelease=allow 'audiobooker[youtube]' "
+            "(without uv: pip install --pre 'audiobooker[youtube]')"
         )
 
 
-def _length_to_seconds(s: str) -> int:
-    if not s:
-        return 0
-    parts = s.split(":")
-    try:
-        if len(parts) == 2:
-            return int(parts[0]) * 60 + int(parts[1])
-        if len(parts) == 3:
-            return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
-    except ValueError:
-        pass
-    return 0
+def _iter_videos(read, url: str, may_be_empty: bool = False):
+    """Yield the videos of ``read(url)``, a tutubo listing, as plain dicts.
 
-
-def _parse_video_item(item: dict) -> Optional[dict]:
-    """Parse a richItemRenderer dict into a plain dict, handling both
-    the old videoRenderer and the new lockupViewModel layouts."""
-    ri = item.get("richItemRenderer", {})
-    content = ri.get("content", {})
-
-    # Old layout
-    vr = content.get("videoRenderer", {})
-    if vr:
-        vid_id = vr.get("videoId", "")
-        title = vr.get("title", {}).get("runs", [{}])[0].get("text", "")
-        length_str = vr.get("lengthText", {}).get("simpleText", "")
-        thumb = vr.get("thumbnail", {}).get("thumbnails", [{}])[-1].get("url", "")
-        desc = vr.get("descriptionSnippet", {}).get("runs", [{}])[0].get("text", "")
-        if vid_id and title:
-            return {"id": vid_id, "title": title, "length": length_str,
-                    "thumb": thumb, "desc": desc}
-        return None
-
-    # New layout (lockupViewModel)
-    lvm = content.get("lockupViewModel", {})
-    if lvm:
-        title = (lvm.get("metadata", {})
-                    .get("lockupMetadataViewModel", {})
-                    .get("title", {})
-                    .get("content", ""))
-        sources = (lvm.get("contentImage", {})
-                      .get("thumbnailViewModel", {})
-                      .get("image", {})
-                      .get("sources", []))
-        thumb = sources[-1]["url"] if sources else ""
-        m = re.search(r"/vi/([^/]+)/", thumb)
-        vid_id = m.group(1) if m else ""
-        # duration from bottom overlay badge
-        length_str = ""
-        overlays = (lvm.get("contentImage", {})
-                       .get("thumbnailViewModel", {})
-                       .get("overlays", []))
-        for overlay in overlays:
-            for badge in overlay.get("thumbnailBottomOverlayViewModel", {}).get("badges", []):
-                t = badge.get("thumbnailBadgeViewModel", {}).get("text", "")
-                if ":" in t:
-                    length_str = t
-                    break
-        if vid_id and title:
-            return {"id": vid_id, "title": title, "length": length_str,
-                    "thumb": thumb, "desc": ""}
-        return None
-
-    return None
+    A listing that fails before its first video is asked again once. A listing
+    that fails raises :class:`ScrappingError`, and so does one that holds no
+    video with a title, unless it ``may_be_empty``.
+    """
+    titled = False
+    for retry in (True, False):
+        try:
+            for video in read(url):
+                if not video.title:
+                    continue
+                titled = True
+                yield {"id": video.video_id, "title": video.title,
+                       "runtime": video.duration_seconds or 0,
+                       "thumb": video.thumbnail_url, "desc": video.description}
+            break
+        except Exception as exc:
+            if titled or not retry:
+                raise ScrappingError(f"YouTube listing failed for {url}: {exc}") from exc
+            time.sleep(2)
+    if not titled and not may_be_empty:
+        raise ScrappingError(f"No video with a title at {url}")
 
 
 def _iter_channel_videos(channel_url: str):
-    """Yield raw video dicts from a YouTube channel page (first page only)."""
     _require_tutubo()
-    ch = _YTChannel(channel_url)
-    data = ch.initial_data
-    # walk tabs and take the first richGridRenderer we find
-    tabs = (data.get("contents", {})
-                .get("twoColumnBrowseResultsRenderer", {})
-                .get("tabs", []))
-    for tab in tabs:
-        tr = tab.get("tabRenderer", {})
-        rgr = tr.get("content", {}).get("richGridRenderer", {})
-        if not rgr:
-            continue
-        for item in rgr.get("contents", []):
-            result = _parse_video_item(item)
-            if result:
-                yield result
-        break
+    return _iter_videos(lambda url: _YTChannel(url).videos, channel_url)
 
 
-def _parse_playlist_video(item: dict) -> Optional[dict]:
-    """Parse a playlistVideoRenderer item into a plain dict."""
-    pvr = item.get("playlistVideoRenderer", {})
-    if not pvr:
-        return None
-    vid_id = pvr.get("videoId", "")
-    title = pvr.get("title", {}).get("runs", [{}])[0].get("text", "")
-    length_str = pvr.get("lengthText", {}).get("simpleText", "")
-    thumbs = pvr.get("thumbnail", {}).get("thumbnails", [{}])
-    thumb = thumbs[-1].get("url", "") if thumbs else ""
-    if vid_id and title:
-        return {"id": vid_id, "title": title, "length": length_str,
-                "thumb": thumb, "desc": ""}
-    return None
+def _iter_search_videos(channel_url: str, query: str):
+    _require_tutubo()
+    videos = _iter_videos(lambda url: _YTChannel(url).search(query), channel_url,
+                          may_be_empty=True)
+    # search results carry a description and the listing does not: drop it, so
+    # that a book is the same whether it comes from a search or from the listing
+    return ({**v, "desc": ""} for v in videos)
 
 
 def _iter_playlist_videos(playlist_url: str):
-    """Yield raw video dicts from a YouTube playlist (via tutubo.Playlist)."""
     _require_tutubo()
-    try:
-        data = _YTPlaylist(playlist_url).initial_data
-    except Exception:
-        return
+    return _iter_videos(lambda url: _YTPlaylist(url).videos, playlist_url)
 
-    tabs = (data.get("contents", {})
-                .get("twoColumnBrowseResultsRenderer", {})
-                .get("tabs", []))
-    for tab in tabs:
-        tr = tab.get("tabRenderer", {})
-        slr = tr.get("content", {}).get("sectionListRenderer", {})
-        if not slr:
-            continue
-        for section in slr.get("contents", []):
-            isr = section.get("itemSectionRenderer", {})
-            for inner in isr.get("contents", []):
-                pvlr = inner.get("playlistVideoListRenderer", {})
-                if pvlr:
-                    for item in pvlr.get("contents", []):
-                        result = _parse_playlist_video(item)
-                        if result:
-                            yield result
-                    return
+
+#: a channel search stops after this many results in a row that do not match;
+#: one result page of YouTube holds 30
+_MAX_MISSES = 30
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +201,6 @@ def _video_to_book(v: dict, authors: List[BookAuthor], tags: List[str],
     ``authors`` and ``narrator`` take precedence: they are only replaced by
     extracted values when not explicitly set.
     """
-    from audiobooker.base import AudiobookNarrator
 
     title = v["title"]
     desc = v.get("desc", "")
@@ -309,7 +234,7 @@ def _video_to_book(v: dict, authors: List[BookAuthor], tags: List[str],
         tags=resolved_tags,
         language=language,
         year=year,
-        runtime=_length_to_seconds(v.get("length", "")),
+        runtime=v.get("runtime", 0),
     )
 
 
@@ -342,33 +267,96 @@ class _YtSourceMixin(AudioBookSource):
             extract_metadata=self.extract_metadata,
         )
 
+    def _book(self, v: dict) -> Optional[AudioBook]:
+        """The book of a video, or ``None`` when the source leaves it out."""
+        if v.get("runtime", 0) < self.min_runtime:
+            return None
+        book = self._make_book(v)
+        return None if self._title_blocked(book.title) else self._tag(book)
+
+    def iterate_all(self):
+        for v in self._videos():
+            book = self._book(v)
+            if book:
+                yield book
+
     def iterate_popular(self):
         return self.iterate_all()
 
+    def _hits(self, query, match, configured=()):
+        """The books that pass ``match``. ``configured`` holds the values of the
+        source that every book can carry."""
+        return (b for b in self.iterate_all() if match(b))
+
+    def _search_first(self, query, configured) -> bool:
+        """True when :meth:`_hits` gives its best books first, in its own order."""
+        return False
+
+    @staticmethod
+    def _names(people) -> List[str]:
+        return [name for p in people if p
+                for name in (f"{p.first_name} {p.last_name}".strip(), p.last_name)]
+
+    @staticmethod
+    def _matches_author(query, book: AudioBook) -> bool:
+        return any(fuzzy_match(query, f"{a.first_name} {a.last_name}".strip())
+                   or fuzzy_match(query, a.last_name) for a in book.authors)
+
+    @staticmethod
+    def _matches_tag(query, book: AudioBook) -> bool:
+        return any(fuzzy_match(query, t) for t in book.tags)
+
+    def search(self, query):
+        """The title hits, then the author hits, then the tag hits, from one
+        reading of the listing."""
+        if not query.strip():
+            return
+        seen, by_author, by_tag = set(), [], []
+
+        def match(book):
+            return (fuzzy_match(query, book.title) or self._matches_author(query, book)
+                    or self._matches_tag(query, book))
+
+        configured = self._names(self.authors) + self.tags
+        hits = self._hits(query, match, configured)
+        if self._search_first(query, configured):
+            yield from hits  # a channel gives each book once
+            return
+        failed = None
+        try:
+            for b in hits:
+                key = _book_key(b)
+                if key in seen:  # a listing can repeat a video on a later page
+                    continue
+                seen.add(key)
+                if fuzzy_match(query, b.title):
+                    yield b
+                elif self._matches_author(query, b):
+                    by_author.append(b)
+                else:
+                    by_tag.append(b)
+        except ScrappingError as exc:
+            failed = exc
+        yield from by_author
+        yield from by_tag
+        if failed:
+            raise failed
+
     def search_by_title(self, query):
-        for b in self.iterate_all():
-            if fuzzy_match(query, b.title):
-                yield b
+        return self._hits(query, lambda b: fuzzy_match(query, b.title))
 
     def search_by_author(self, query):
-        for b in self.iterate_all():
-            for a in b.authors:
-                full = f"{a.first_name} {a.last_name}".strip()
-                if fuzzy_match(query, full) or fuzzy_match(query, a.last_name):
-                    yield b
-                    break
+        return self._hits(query, lambda b: self._matches_author(query, b),
+                          self._names(self.authors))
 
     def search_by_tag(self, query):
-        for b in self.iterate_all():
-            if any(fuzzy_match(query, t) for t in b.tags):
-                yield b
+        return self._hits(query, lambda b: self._matches_tag(query, b), self.tags)
 
     def search_by_narrator(self, query):
-        for b in self.iterate_all():
-            if b.narrator:
-                full = f"{b.narrator.first_name} {b.narrator.last_name}".strip()
-                if fuzzy_match(query, full) or fuzzy_match(query, b.narrator.last_name):
-                    yield b
+        def match(book):
+            return any(fuzzy_match(query, n) for n in self._names([book.narrator]))
+
+        return self._hits(query, match, self._names([self.narrator]))
 
 
 @dataclass
@@ -405,14 +393,48 @@ class YoutubeChannelSource(_YtSourceMixin):
     extract_metadata: bool = True
     title_blacklist: List[str] = field(default_factory=list)
 
-    def iterate_all(self):
-        for v in _iter_channel_videos(self.channel_url):
-            if _length_to_seconds(v.get("length", "")) < self.min_runtime:
-                continue
-            book = self._make_book(v)
-            if self._title_blocked(book.title):
-                continue
-            yield self._tag(book)
+    @property
+    def instance_name(self) -> str:
+        return f"{self.source_name} {self.channel_url}"
+
+    def _videos(self):
+        return _iter_channel_videos(self.channel_url)
+
+    def _search_first(self, query, configured) -> bool:
+        return any(fuzzy_match(query, value) for value in configured)
+
+    def _hits(self, query, match, configured=()):
+        """The hits of the search of the channel. A query that matches a
+        configured value can match any book, so the rest of the listing
+        follows. The listing also answers when the search fails."""
+        found = set()
+        for book in self._candidates(query, match, configured):
+            key = _book_key(book)
+            if key not in found:
+                found.add(key)
+                yield book
+
+    def _candidates(self, query, match, configured):
+        listing = self._search_first(query, configured)
+        try:
+            yield from self._search_hits(query, match)
+        except ScrappingError as exc:
+            LOG.warning("Channel search failed, reading the listing: %s", exc)
+            listing = True
+        if listing:
+            yield from super()._hits(query, match)
+
+    def _search_hits(self, query, match):
+        misses = 0
+        for v in _iter_search_videos(self.channel_url, query):
+            book = self._book(v)
+            if book and match(book):
+                misses = 0
+                yield book
+            else:
+                misses += 1
+                if misses == _MAX_MISSES:
+                    return
 
 
 @dataclass
@@ -445,14 +467,12 @@ class YoutubePlaylistSource(_YtSourceMixin):
     extract_metadata: bool = True
     title_blacklist: List[str] = field(default_factory=list)
 
-    def iterate_all(self):
-        for v in _iter_playlist_videos(self.playlist_url):
-            if _length_to_seconds(v.get("length", "")) < self.min_runtime:
-                continue
-            book = self._make_book(v)
-            if self._title_blocked(book.title):
-                continue
-            yield self._tag(book)
+    @property
+    def instance_name(self) -> str:
+        return f"{self.source_name} {self.playlist_url}"
+
+    def _videos(self):
+        return _iter_playlist_videos(self.playlist_url)
 
 
 # ---------------------------------------------------------------------------

@@ -9,26 +9,28 @@ description = "Audiobook scraper — search and stream from Librivox, LoyalBooks
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "jarbasAI", email = "jarbasai@mailfence.com" }]
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 dependencies = [
     "requests",
     "bs4",
     "feedparser",
     "rapidfuzz",
-    "requests-cache",
     "site-map-parser",
     "click>=8.0",
+    "mediavocab>=2.0.0a2",
 ]
 
 [project.optional-dependencies]
-youtube = ["tutubo"]
+test = ["pytest", "vcrpy", "pytest-vcr", "tutubo>=4.11.0a1"]
+youtube = ["tutubo>=4.11.0a1"]
+stealth = ["curl-cffi", "unblock_requests"]
 
 [project.scripts]
 audiobooker = "audiobooker.cli:cli"
 
 [project.urls]
-Homepage = "https://github.com/OpenJarbas/audiobooker"
-Repository = "https://github.com/OpenJarbas/audiobooker"
+Homepage = "https://github.com/LeMetadatarr/audiobooker"
+Repository = "https://github.com/LeMetadatarr/audiobooker"
 
 [tool.setuptools.packages.find]
 where = ["."]

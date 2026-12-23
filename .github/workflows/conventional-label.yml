@@ -1,10 +1,15 @@
 # auto add labels to PRs
 on:
-  pull_request_target:
-    types: [ opened, edited ]
+  pull_request:
+    types: [ opened, edited, synchronize, reopened ]
 name: conventional-release-labels
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: bcoe/conventional-release-labels@v1

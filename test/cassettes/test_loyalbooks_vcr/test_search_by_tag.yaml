@@ -1,0 +1,642 @@
+interactions:
+- request:
+    body: null
+    headers:
+      Accept:
+      - '*/*'
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://www.loyalbooks.com/genre/Mystery
+  response:
+    body:
+      string: "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\">\n<html
+        xmlns:og=\"http://opengraphprotocol.org/schema/\" xmlns:fb=\"http://ogp.me/ns/fb#\">
+        \n<head>\n\n\n<meta http-equiv=\"Content-Type\" content=\"text/html;charset=utf-8\">\n\n<title>Mystery
+        - Download Audiobooks & eBooks for iPhone, Android, Kindle and more!</title>\n<meta
+        name=\"description\" content=\"Free audio books in genre Mystery that you
+        can download in mp3, iPod and iTunes format for your portable audio player.
+        Audio previews, convenient categories and excellent search functionality make
+        LoyalBooks.com your best source for free audio books. Download a free audio
+        book for yourself today!\">\n<meta name=\"keywords\" content=\"Mystery,Mystery
+        Novels,Mystery audio books,free Mystery audio books,free Mystery audio book
+        downloads,audio books,free audio books,free audio book downloads,ebooks,mp3,ipod,itunes,books,audio,download,free,adventure,children,comedy,fairy
+        tales,fantasy,fiction,historical fiction,history,humor,literature,mystery,non-fiction,philosophy,poetry,romance,religion,science
+        fiction,short stories,teen,young adult\">\n<link rel=\"canonical\" href=\"https://www.loyalbooks.com/genre/Mystery\">\n<link
+        rel=\"next\" href=\"https://www.loyalbooks.com/genre/Mystery?page=2\">\n<meta
+        property=\"og:title\" content=\"Mystery Novels at LoyalBooks.com\">\n<meta
+        property=\"og:type\" content=\"website\">\n<meta property=\"fb:app_id\" content=\"130567253662565\">\n<meta
+        property=\"og:url\" content=\"https://www.loyalbooks.com/genre/Mystery\">\n<meta
+        property=\"og:image\" content=\"https://www.loyalbooks.com/image/ui/logo.png\">\n<meta
+        property=\"og:site_name\" content=\"Loyal Books\">\n<link rel=\"stylesheet\"
+        type=\"text/css\" href=\"/desktop3.css\">\r\n\r\n\r\n\r\n</head>\r\n<body>\r\n\r\n<!--
+        Global site tag (gtag.js) - Google Analytics -->\n<script async src=\"https://www.googletagmanager.com/gtag/js?id=UA-819143-4\"></script>\n<script>\n
+        \ window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n
+        \ gtag('js', new Date());\n\n  gtag('config', 'UA-819143-4');\n</script>\n\r\n<div
+        id=\"topsection\"><div class=\"innertube\">\r\n\r\n<table class=\"header\"
+        border=\"1\" style=\"width:931px;\">\r\n<tr>\r\n<td class=\"header\" width=\"145px\">\r\n\r\n<div
+        id=\"header\" style=\"display:block;\"><a href=\"/\" style=\"text-decoration:none\"><img
+        src=\"/image/ui/logo.png\" class=\"header\" alt=\"LoyalBooks.com logo\"></a></div>\r\n\r\n</td><td
+        class=\"header\" style=\"width:425px;\">\r\n\r\n\r\n<a href=\"/\" class=\"header-name\"><font
+        class=\"header-name\">Books Should Be Free</font></a><br>\r\n<a href=\"/\"
+        class=\"header-name\"><font class=\"header-loyal\">Loyal Books</font></a><br>\r\n<a
+        href=\"/\" class=\"header-sub-name\"><font class=\"header-sub-name\">Free
+        Public Domain Audiobooks & eBook Downloads</font></a><br>\r\n\r\n\r\n\r\n\r\n\r\n</td>\r\n\r\n<td
+        class=\"header\" style=\"width:361px;\">\r\n\r\n\r\n<table style=\"width:361px;\"
+        summary=\"Search for audio books\"><tr><th ><div style=\"color:#3399CC\">Search
+        by: Title, Author or Keyword</div><script async src=\"https://cse.google.com/cse.js?cx=71dbe754842244413\"></script><div
+        class=\"gcse-searchbox-only\"></div></th></tr></table>\r\n</td>\r\n</tr>\r\n</table>\r\n\r\n</div></div>\r\n<div
+        id=\"contentwrapper\"><div id=\"contentcolumn\"><div class=\"innertube\">\r\n<br><table
+        class=\"genre-title\" summary=\"Title\"><tr><th class=\"genre-title\"><div
+        style=\"float:left; padding-right:35px;\"><h1>Mystery Novels</h1></div>\n\n\n<a
+        href=\"https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.loyalbooks.com%2Fgenre%2FMystery\"
+        target=\"_blank\">\n<div class=\"s-desktop s-share\" id=\"share-facebook\"></div></a>\n\n<a
+        href=\"https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.loyalbooks.com%2Fgenre%2FMystery\"
+        target=\"_blank\" >\n<div class=\"s-desktop s-share\" id=\"share-twitter\"></div></a>\n\n\n<div
+        style=\"float:right; min-width:215px\">\n\n<font class=\"results\">\nResults
+        per page:\n\n<font class=\"results-selected\">30</font> | <a href=\"/genre/Mystery?results=60\"
+        class=\"results\">60</a> | <a href=\"/genre/Mystery?results=100\" class=\"results\">100</a></font><div></th></tr>\n\n<tr><td
+        class=\"genre-title\">\n<div class=\"result-pages\"><div style=\"float:left;
+        padding-right:30px;\">\n<ul style=\"display: inline;\">Page 1 of 14&nbsp;\n<li><a
+        href=\"/genre/Mystery?page=2\">></a></li>\n</ul></div></div>\n\n<div id=\"ie6\"><div
+        style=\"float:left; font-size:16px;\">Book type: </div>\n<div style=\"float:left;
+        min-width:180px; padding-left:5px\">\n<ul id=\"dropmenu\">\n<li class=\"dm-b\"><a
+        class=\"dm-b\"><span class=\"dm\"><button class=\"type\">Audio Books</button></span></a><ul>\n<li
+        class=\"dm-b\"><a href=\"/genre/Mystery?type=ebook\" class=\"dm-b\">eBooks</a></li>\n<li
+        class=\"dm-b\"><a href=\"/genre/Mystery?type=all\" class=\"dm-b\">All</a></li></ul>\n</li></ul></div>\n\n\n<div
+        style=\"float:right; padding-right:15px;\">\n<ul id=\"dropmenu\">\n<li class=\"dm-s\"><a
+        class=\"dm-s\"><span class=\"dm\"><button class=\"sort\">Popularity</button></span></a><ul>\n<li
+        class=\"dm-s\"><a href=\"/genre/Mystery?sort=alphabet\" class=\"dm-s\">Alphabetic</a></li></ul>\n</li></ul></div>\n<div
+        style=\"float:right; padding-right:4px; font-size:12px; font-weight:normal;\">Sort
+        by: </div>\n\n\n<div style=\"float:right; padding-right:15px;\">\n<ul id=\"dropmenu\">\n<li
+        class=\"dm-s2\"><a class=\"dm-s\"><span class=\"dm\"><button class=\"view\">Title</button></span></a><ul>\n<li
+        class=\"dm-s2\"><a href=\"/genre/Mystery?view=author\" class=\"dm-s\">Author</a></li></ul>\n</li></ul></div>\n<div
+        style=\"float:right; padding-right:4px; font-size:12px; font-weight:normal;\">View
+        by: </div>\n\n\n</div>\n</td></tr></table><br>\n\n\n<table class=\"layout2-blue\"
+        summary=\"Audio books\"><tr><th class=\"layout2-blue\" colspan=\"4\"><h1>Featured
+        free audio books &#8212; Mystery</h1></th></tr><tr>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle\">\n<img
+        class=\"layout\" src=\"/image/layout2/Return-of-Sherlock-Holmes.jpg\" alt=\"The
+        Return of Sherlock Holmes by Sir Arthur Conan Doyle\"></a><br>\n<a href=\"/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle\">\n<b>The
+        Return of Sherlock Holmes</b></a><br>Sir Arthur Conan Doyle\n<br><a href=\"/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-three-musketeers-by-alexandre-dumas\">\n<img
+        class=\"layout\" src=\"/image/layout2/Three-Musketeers.jpg\" alt=\"The Three
+        Musketeers by Alexandre Dumas\"></a><br>\n<a href=\"/book/the-three-musketeers-by-alexandre-dumas\">\n<b>The
+        Three Musketeers</b></a><br>Alexandre Dumas\n<br><a href=\"/book/the-three-musketeers-by-alexandre-dumas\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-memoirs-of-sherlock-holmes-by-sir-arthur-conan-doyle\">\n<img
+        class=\"layout\" src=\"/image/layout2/Memoirs-of-Sherlock-Holmes.jpg\" alt=\"The
+        Memoirs of Sherlock Holmes by Sir Arthur Conan Doyle\"></a><br>\n<a href=\"/book/the-memoirs-of-sherlock-holmes-by-sir-arthur-conan-doyle\">\n<b>The
+        Memoirs of Sherlock Holmes</b></a><br>Sir Arthur Conan Doyle\n<br><a href=\"/book/the-memoirs-of-sherlock-holmes-by-sir-arthur-conan-doyle\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-man-who-was-thursday-a-nightmare-by-gk-chesterton\">\n<img
+        class=\"layout\" src=\"/image/layout2/Man-Who-Was-Thursday-Nightmar.jpg\"
+        alt=\"The Man Who was Thursday by G. K. Chesterton\"></a><br>\n<a href=\"/book/the-man-who-was-thursday-a-nightmare-by-gk-chesterton\">\n<b>The
+        Man Who was Thursday</b></a><br>G. K. Chesterton\n<br><a href=\"/book/the-man-who-was-thursday-a-nightmare-by-gk-chesterton\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n</tr>\n<tr><td class=\"layout2-blue\"
+        colspan=\"4\">\n\n\n\n\n\n\n\n<style>\n.bsbf-r-index-horizontal { width: 320px;
+        height: 50px; }\n@media(min-width: 500px) { .bsbf-r-index-horizontal { width:
+        468px; height: 60px; } }\n@media(min-width: 800px) { .bsbf-r-index-horizontal
+        { width: 728px; height: 90px; } }\n</style>\n<script async src=\"//pagead2.googlesyndication.com/pagead/js/adsbygoogle.js\"></script>\n<!--
+        BSBF-r Index Horizontal -->\n<ins class=\"adsbygoogle bsbf-r-index-horizontal\"\n
+        \    style=\"display:inline-block\"\n     data-ad-client=\"ca-pub-5879764092668092\"\n
+        \    data-ad-slot=\"2682249270\"></ins>\n<script>\n(adsbygoogle = window.adsbygoogle
+        || []).push({});\n</script>\n\n\n\n</tr><tr>\n<td class=\"layout2-blue\" width=\"25%\"
+        valign=\"top\" align=\"center\">\n<a href=\"/book/crime-and-punishment-by-fyodor-dostoyevsky\">\n<img
+        class=\"layout\" src=\"/image/layout2/Crime-and-Punishment.jpg\" alt=\"Crime
+        and Punishment by Fyodor Dostoyevsky\"></a><br>\n<a href=\"/book/crime-and-punishment-by-fyodor-dostoyevsky\">\n<b>Crime
+        and Punishment</b></a><br>Fyodor Dostoyevsky\n<br><a href=\"/book/crime-and-punishment-by-fyodor-dostoyevsky\">\n<div
+        class=\"s-desktop\" id=\"star2\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-turn-of-the-screw-by-henry-james\">\n<img
+        class=\"layout\" src=\"/image/layout2/Turn-of-the-Screw.jpg\" alt=\"The Turn
+        of the Screw by Henry James\"></a><br>\n<a href=\"/book/the-turn-of-the-screw-by-henry-james\">\n<b>The
+        Turn of the Screw</b></a><br>Henry James\n<br><a href=\"/book/the-turn-of-the-screw-by-henry-james\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-sign-of-the-four-by-sir-arthur-conan-doyle\">\n<img
+        class=\"layout\" src=\"/image/layout2/Sign-of-the-Four.jpg\" alt=\"The Sign
+        of the Four by Sir Arthur Conan Doyle\"></a><br>\n<a href=\"/book/the-sign-of-the-four-by-sir-arthur-conan-doyle\">\n<b>The
+        Sign of the Four</b></a><br>Sir Arthur Conan Doyle\n<br><a href=\"/book/the-sign-of-the-four-by-sir-arthur-conan-doyle\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-middle-temple-murder-by-js-fletcher\">\n<img
+        class=\"layout\" src=\"/image/layout2/Middle-Temple-Murder.jpg\" alt=\"The
+        Middle Temple Murder by Joseph Smith Fletcher\"></a><br>\n<a href=\"/book/the-middle-temple-murder-by-js-fletcher\">\n<b>The
+        Middle Temple Murder</b></a><br>Joseph Smith Fletcher\n<br><a href=\"/book/the-middle-temple-murder-by-js-fletcher\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n</tr>\n<tr>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-red-house-mystery-by-a-a-milne\">\n<img
+        class=\"layout\" src=\"/image/layout2/Red-House-Mystery.jpg\" alt=\"The Red
+        House Mystery by A. A. Milne\"></a><br>\n<a href=\"/book/the-red-house-mystery-by-a-a-milne\">\n<b>The
+        Red House Mystery</b></a><br>A. A. Milne\n<br><a href=\"/book/the-red-house-mystery-by-a-a-milne\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-innocence-of-father-brown-by-g-k-chesterton\">\n<img
+        class=\"layout\" src=\"/image/layout2/Innocence-of-Father-Brown.jpg\" alt=\"The
+        Innocence of Father Brown by G. K. Chesterton\"></a><br>\n<a href=\"/book/the-innocence-of-father-brown-by-g-k-chesterton\">\n<b>The
+        Innocence of Father Brown</b></a><br>G. K. Chesterton\n<br><a href=\"/book/the-innocence-of-father-brown-by-g-k-chesterton\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/his-last-bow-by-sir-arthur-conan-doyle\">\n<img
+        class=\"layout\" src=\"/image/layout2/his-last-bow-by-sir-arthur-conan-doyle.jpg\"
+        alt=\"His Last Bow by Sir Arthur Conan Doyle\"></a><br>\n<a href=\"/book/his-last-bow-by-sir-arthur-conan-doyle\">\n<b>His
+        Last Bow</b></a><br>Sir Arthur Conan Doyle\n<br><a href=\"/book/his-last-bow-by-sir-arthur-conan-doyle\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-moonstone-by-wilkie-collins\">\n<img
+        class=\"layout\" src=\"/image/layout2/moonstone.jpg\" alt=\"The Moonstone
+        by Wilkie Collins\"></a><br>\n<a href=\"/book/the-moonstone-by-wilkie-collins\">\n<b>The
+        Moonstone</b></a><br>Wilkie Collins\n<br><a href=\"/book/the-moonstone-by-wilkie-collins\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n</tr>\n<tr>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-extraordinary-adventures-of-arsene-lupin-gentleman-burglar\">\n<img
+        class=\"layout\" src=\"/image/layout2/Extraordinary-Adventures-of-A.jpg\"
+        alt=\"The Extraordinary Adventures of Ars\xE8ne Lupin, Gentleman-Burglar by
+        Maurice Leblanc\"></a><br>\n<a href=\"/book/the-extraordinary-adventures-of-arsene-lupin-gentleman-burglar\">\n<b>The
+        Extraordinary Adventures of Ars\xE8ne Lupin, Gentleman-Burglar</b></a><br>Maurice
+        Leblanc\n<br><a href=\"/book/the-extraordinary-adventures-of-arsene-lupin-gentleman-burglar\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-woman-in-white-by-wilkie-collins\">\n<img
+        class=\"layout\" src=\"/image/layout2/woman_in_white.jpg\" alt=\"The Woman
+        in White by Wilkie Collins\"></a><br>\n<a href=\"/book/the-woman-in-white-by-wilkie-collins\">\n<b>The
+        Woman in White</b></a><br>Wilkie Collins\n<br><a href=\"/book/the-woman-in-white-by-wilkie-collins\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-clue-of-the-twisted-candle-by-edgar-wallace\">\n<img
+        class=\"layout\" src=\"/image/layout2/Clue-of-the-Twisted-Candle.jpg\" alt=\"The
+        Clue of the Twisted Candle by Edgar Wallace\"></a><br>\n<a href=\"/book/the-clue-of-the-twisted-candle-by-edgar-wallace\">\n<b>The
+        Clue of the Twisted Candle</b></a><br>Edgar Wallace\n<br><a href=\"/book/the-clue-of-the-twisted-candle-by-edgar-wallace\">\n<div
+        class=\"s-desktop\" id=\"star3\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-leavenworth-case-by-anna-katharine-green\">\n<img
+        class=\"layout\" src=\"/image/layout2/Leavenworth-Case.jpg\" alt=\"The Leavenworth
+        Case by Anna Katharine Green\"></a><br>\n<a href=\"/book/the-leavenworth-case-by-anna-katharine-green\">\n<b>The
+        Leavenworth Case</b></a><br>Anna Katharine Green\n<br><a href=\"/book/the-leavenworth-case-by-anna-katharine-green\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n</tr>\n<tr>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-dark-house-by-george-manville-fenn\">\n<img
+        class=\"layout\" src=\"/image/layout2/Dark-House-George-Fenn.jpg\" alt=\"The
+        Dark House by George Manville Fenn\"></a><br>\n<a href=\"/book/the-dark-house-by-george-manville-fenn\">\n<b>The
+        Dark House</b></a><br>George Manville Fenn\n<br><a href=\"/book/the-dark-house-by-george-manville-fenn\">\n<div
+        class=\"s-desktop\" id=\"star2\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/king-in-yellow-by-robert-w-chambers\">\n<img
+        class=\"layout\" src=\"/image/layout2/King-in-Yellow-part-1.jpg\" alt=\"The
+        King in Yellow by Robert W. Chambers\"></a><br>\n<a href=\"/book/king-in-yellow-by-robert-w-chambers\">\n<b>The
+        King in Yellow</b></a><br>Robert W. Chambers\n<br><a href=\"/book/king-in-yellow-by-robert-w-chambers\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-adventures-of-jimmie-dale-by-frank-l-packard\">\n<img
+        class=\"layout\" src=\"/image/layout2/the-adventures-of-jimmie-dale-by-frank-l-packard.jpg\"
+        alt=\"The Adventures of Jimmie Dale by Frank L. Packard\"></a><br>\n<a href=\"/book/the-adventures-of-jimmie-dale-by-frank-l-packard\">\n<b>The
+        Adventures of Jimmie Dale</b></a><br>Frank L. Packard\n<br><a href=\"/book/the-adventures-of-jimmie-dale-by-frank-l-packard\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-dragons-secret-by-augusta-huiell-seaman\">\n<img
+        class=\"layout\" src=\"/image/layout2/Dragons-Secret.jpg\" alt=\"The Dragon's
+        Secret by Augusta Huiell Seaman\"></a><br>\n<a href=\"/book/the-dragons-secret-by-augusta-huiell-seaman\">\n<b>The
+        Dragon's Secret</b></a><br>Augusta Huiell Seaman\n<br><a href=\"/book/the-dragons-secret-by-augusta-huiell-seaman\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n</tr>\n<tr>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/greenmantle-by-john-buchan\">\n<img
+        class=\"layout\" src=\"/image/layout2/Greenmantle.jpg\" alt=\"Greenmantle
+        by John Buchan\"></a><br>\n<a href=\"/book/greenmantle-by-john-buchan\">\n<b>Greenmantle</b></a><br>John
+        Buchan\n<br><a href=\"/book/greenmantle-by-john-buchan\">\n<div class=\"s-desktop\"
+        id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\" width=\"25%\"
+        valign=\"top\" align=\"center\">\n<a href=\"/book/Valley-of-Fear-Sir-Arthur-Conan-Doyle\">\n<img
+        class=\"layout\" src=\"/image/layout2/Valley-of-Fear-Sir-Arthur-Conan-Doyle.jpg\"
+        alt=\"The Valley of Fear by Sir Arthur Conan Doyle\"></a><br>\n<a href=\"/book/Valley-of-Fear-Sir-Arthur-Conan-Doyle\">\n<b>The
+        Valley of Fear</b></a><br>Sir Arthur Conan Doyle\n<br><a href=\"/book/Valley-of-Fear-Sir-Arthur-Conan-Doyle\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-grey-woman-by-elizabeth-cleghorn-gaskell\">\n<img
+        class=\"layout\" src=\"/image/layout2/Grey-Woman-Elizabeth-Gaskell.jpg\" alt=\"The
+        Grey Woman by Elizabeth Gaskell\"></a><br>\n<a href=\"/book/the-grey-woman-by-elizabeth-cleghorn-gaskell\">\n<b>The
+        Grey Woman</b></a><br>Elizabeth Gaskell\n<br><a href=\"/book/the-grey-woman-by-elizabeth-cleghorn-gaskell\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-cinema-murder-by-e-phillips-oppenheim\">\n<img
+        class=\"layout\" src=\"/image/layout2/the-cinema-murder-by-e-phillips-oppenheim.jpg\"
+        alt=\"The Cinema Murder by Edward Phillips Oppenheim\"></a><br>\n<a href=\"/book/the-cinema-murder-by-e-phillips-oppenheim\">\n<b>The
+        Cinema Murder</b></a><br>Edward Phillips Oppenheim\n<br><a href=\"/book/the-cinema-murder-by-e-phillips-oppenheim\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n</tr>\n<tr>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-amateur-cracksman-by-ew-hornung\">\n<img
+        class=\"layout\" src=\"/image/layout2/AmateurCracksman.jpg\" alt=\"The Amateur
+        Cracksman by Ernest William Hornung\"></a><br>\n<a href=\"/book/the-amateur-cracksman-by-ew-hornung\">\n<b>The
+        Amateur Cracksman</b></a><br>Ernest William Hornung\n<br><a href=\"/book/the-amateur-cracksman-by-ew-hornung\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-club-of-queer-trades-by-g-k-chesterton\">\n<img
+        class=\"layout\" src=\"/image/layout2/Club-of-Queer-Trades.jpg\" alt=\"The
+        Club of Queer Trades by G. K. Chesterton\"></a><br>\n<a href=\"/book/the-club-of-queer-trades-by-g-k-chesterton\">\n<b>The
+        Club of Queer Trades</b></a><br>G. K. Chesterton\n<br><a href=\"/book/the-club-of-queer-trades-by-g-k-chesterton\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-second-latchkey-by-cm-and-am-williamson\">\n<img
+        class=\"layout\" src=\"/image/layout2/Second-Latchkey.jpg\" alt=\"The Second
+        Latchkey by Charles Norris Williamson\"></a><br>\n<a href=\"/book/the-second-latchkey-by-cm-and-am-williamson\">\n<b>The
+        Second Latchkey</b></a><br>Charles Norris Williamson\n<br><a href=\"/book/the-second-latchkey-by-cm-and-am-williamson\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/dead-men-tell-no-tales-by-ernest-william-hornung\">\n<img
+        class=\"layout\" src=\"/image/layout2/dead-men-tell-no-tales-by-ernest-william-hornung.jpg\"
+        alt=\"Dead Men Tell No Tales by Ernest William Hornung\"></a><br>\n<a href=\"/book/dead-men-tell-no-tales-by-ernest-william-hornung\">\n<b>Dead
+        Men Tell No Tales</b></a><br>Ernest William Hornung\n<br><a href=\"/book/dead-men-tell-no-tales-by-ernest-william-hornung\">\n<div
+        class=\"s-desktop\" id=\"star2\"</div>\n</a>\n</td>\n</tr>\n<tr>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-poison-belt-by-sir-arthur-conan-doyle\">\n<img
+        class=\"layout\" src=\"/image/layout2/Poison-Belt-Sir-Arthur-Conan-Doyle.jpg\"
+        alt=\"The Poison Belt by Sir Arthur Conan Doyle\"></a><br>\n<a href=\"/book/the-poison-belt-by-sir-arthur-conan-doyle\">\n<b>The
+        Poison Belt</b></a><br>Sir Arthur Conan Doyle\n<br><a href=\"/book/the-poison-belt-by-sir-arthur-conan-doyle\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/no-clue-a-mystery-story-by-james-hay\">\n<img
+        class=\"layout\" src=\"/image/layout2/no-clue-a-mystery-story-by-james-hay.jpg\"
+        alt=\"No Clue!  A Mystery Story by James Hay\"></a><br>\n<a href=\"/book/no-clue-a-mystery-story-by-james-hay\">\n<b>No
+        Clue!  A Mystery Story</b></a><br>James Hay\n<br><a href=\"/book/no-clue-a-mystery-story-by-james-hay\">\n<div
+        class=\"s-desktop\" id=\"star4\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/the-haunted-bookshop-by-christopher-morley\">\n<img
+        class=\"layout\" src=\"/image/layout2/Haunted-Bookshop.jpg\" alt=\"The Haunted
+        Bookshop by Christopher Morley\"></a><br>\n<a href=\"/book/the-haunted-bookshop-by-christopher-morley\">\n<b>The
+        Haunted Bookshop</b></a><br>Christopher Morley\n<br><a href=\"/book/the-haunted-bookshop-by-christopher-morley\">\n<div
+        class=\"s-desktop\" id=\"star5\"</div>\n</a>\n</td>\n<td class=\"layout2-blue\"
+        width=\"25%\" valign=\"top\" align=\"center\">\n<a href=\"/book/four-max-carrados-detective-stories-by-ernest-bramah\">\n<img
+        class=\"layout\" src=\"/image/layout2/Four-Max-Carrados-Detective-S.jpg\"
+        alt=\"Four Max Carrados Detective Stories by Ernest Bramah\"></a><br>\n<a
+        href=\"/book/four-max-carrados-detective-stories-by-ernest-bramah\">\n<b>Four
+        Max Carrados Detective Stories</b></a><br>Ernest Bramah\n<br><a href=\"/book/four-max-carrados-detective-stories-by-ernest-bramah\">\n<div
+        class=\"s-desktop\" id=\"star3\"</div>\n</a>\n</td>\n</tr>\n</table><br>\n\n\n\n\n<script
+        async src=\"//pagead2.googlesyndication.com/pagead/js/adsbygoogle.js\"></script>\n<!--
+        BSBF-r Footer Horizontal -->\n<ins class=\"adsbygoogle\"\n     style=\"display:block\"\n
+        \    data-ad-client=\"ca-pub-5879764092668092\"\n     data-ad-slot=\"7252049678\"\n
+        \    data-ad-format=\"horizontal\"></ins>\n<script>\n(adsbygoogle = window.adsbygoogle
+        || []).push({});\n</script>\n\n\n<p><table class=\"genre-title\"><tr><td class=\"genre-title\"><div
+        class=\"result-pages\">\nPage 1 of 14&nbsp&nbsp&nbsp\n<ul style=\"display:
+        inline;\"><li class=\"selected\"><a>1</a></li> \n<li><a href=\"/genre/Mystery?page=2\">2</a></li>
+        \n<li><a href=\"/genre/Mystery?page=3\">3</a></li> \n<li><a href=\"/genre/Mystery?page=4\">4</a></li>
+        \n<li><a href=\"/genre/Mystery?page=5\">5</a></li> \n<li><a href=\"/genre/Mystery?page=6\">6</a></li>
+        \n<li><a href=\"/genre/Mystery?page=7\">7</a></li> \n<li><a href=\"/genre/Mystery?page=8\">8</a></li>
+        \n<li><a href=\"/genre/Mystery?page=9\">9</a></li> \n<li><a href=\"/genre/Mystery?page=10\">10</a></li>
+        \n</ul></div></td></tr></table>\n\n</div></div></div>\n\n\n<div id=\"leftcolumn\">\n<div
+        class=\"innertube\">\n\n\n<strong>Popular Genres</strong>\n<div id=\"glossymenu\">\n<ul
+        class=\"glossymenu\">\n<li><a href=\"/Top_100\">Top 100</a></li>\n<li><a href=\"/genre/Children\">Kids</a></li>\n<li><a
+        href=\"/genre/Fiction\">Fiction</a></li>\n<li><a href=\"/genre/Fantasy\">Fantasy</a></li>\n<li><a
+        href=\"/genre/Mystery\">Mystery</a></li>\n</ul>\n</div><br>\n\n<strong>More
+        Genres</strong>\n<div id=\"glossymenu\">\n<ul class=\"glossymenu\">\n\n<li><a
+        href=\"/genre/Adventure\">Adventure</a></li><li><a href=\"/genre/Children\">Kids</a></li><li><a
+        href=\"/genre/Comedy\">Comedy</a></li><li><a href=\"/genre/Fairy_tales\">Fairy
+        tales</a></li><li><a href=\"/genre/Fantasy\">Fantasy</a></li><li><a href=\"/genre/Fiction\">Fiction</a></li><li><a
+        href=\"/genre/Historical_Fiction\">Historical Fiction</a></li><li><a href=\"/genre/History\">History</a></li><li><a
+        href=\"/genre/Humor\">Humor</a></li><li><a href=\"/genre/Literature\">Literature</a></li><li><a
+        href=\"/genre/Mystery\">Mystery</a></li><li><a href=\"/genre/Non-fiction\">Non-fiction</a></li><li><a
+        href=\"/genre/Philosophy\">Philosophy</a></li><li><a href=\"/genre/Poetry\">Poetry</a></li><li><a
+        href=\"/genre/Romance\">Romance</a></li><li><a href=\"/genre/Religion\">Religion</a></li><li><a
+        href=\"/genre/Science_fiction\">Science fiction</a></li><li><a href=\"/genre/Short_stories\">Short
+        stories</a></li><li><a href=\"/genre/Teen_Young_adult\">Teen/Young adult</a></li><li><a
+        href=\"/genre-menu\">More...</a></li></ul>\n</div><br>\n\n<strong>Languages</strong>\n<div
+        id=\"glossymenu\">\n<ul class=\"glossymenu\">\n<li><a href=\"/language/Chinese\">Chinese</a></li><li><a
+        href=\"/language/French\">French</a></li>\n<li><a href=\"/language/German\">German</a></li>\n<li><a
+        href=\"/language/Italian\">Italian</a></li>\n<li><a href=\"/language/Japanese\">Japanese</a></li>\n<li><a
+        href=\"/language/Spanish\">Spanish</a></li>\n<li><a href=\"/language-menu\">More...</a></li>\n</ul>\n</div><br>\n\n<strong>Paid
+        Books</strong>\n<div id=\"glossymenu\">\n<ul class=\"glossymenu\">\n<li><a
+        href=\"/paid\">Best Sellers</a></li>\n<li><a href=\"/paid?tag=kids\" rel=\"nofollow\">Kid's
+        Books</a></li>\n<li><a href=\"/paid?tag=opera\" rel=\"nofollow\">Oprah's Book
+        Club</a></li>\n<li><a href=\"/paid?tag=business\" rel=\"nofollow\">Business</a></li>\n</ul>\n</div>\n\n\n</div></div>\r\n\r\n\r\n<div
+        id=\"footer\">\r\n\r\n\r\n<footer class=\"footer\">\r\n\r\n<div class=\"f-box\">\r\n\t<ul
+        class=\"f-ul\">\r\n\t\t\t<li class=\"f-social f-social-m1\">\r\n\t\t\t\t\t\t\t\t<a
+        href=\"https://www.facebook.com/MyLoyalBooks\" target=\"_blank\">\r\n\t\t\t\t\t<div
+        class=\"s-desktop\" id=\"facebook\"></div>\r\n\t\t\t\t</a>\r\n\t\t\t</li>\r\n\t\t\t<li
+        class=\"f-social f-social-m1\">\r\n\t\t\t\t<a href=\"https://twitter.com/LoyalBooks\"
+        target=\"_blank\">\r\n\t\t\t\t\t<div class=\"s-desktop\" id=\"twitter\"></div>\r\n\t\t\t\t</a>\r\n\t\t\t</li>\r\n\t\t\t\t\t\t<li
+        class=\"f-social f-social-m2\">\r\n\t\t\t\t<a href=\"mailto:?subject=3000%20Free%20Audio%20Books%20%26%20eBooks&body=Check%20out%20the%20free%20books%20at%20this%20site%3A%0A%0Ahttps%3A%2F%2Fwww.loyalbooks.com%2Fgenre%2FMystery\"
+        target=\"_blank\">\r\n\t\t\t\t\t<div class=\"s-desktop\" id=\"email\"></div>\r\n\t\t\t\t</a>\r\n\t\t\t</li>\r\n\t\t\t<li
+        class=\"f-social-clear\">&copy;2026 Loyal Books | <a href=\"/about\">About</a>
+        | <a href=\"/privacy\">Privacy</a></li>\r\n\t</ul>\r\n\r\n\r\n</div>\r\n\r\n\r\n\r\n\r\n\r\n<div
+        class=\"f-box\">\r\n\t<ul class=\"f-ul\">\r\n\t\t<li class=\"f-title-small\"><a
+        href=\"/articles/\">Articles</a></li>\r\n\t\t<li class=\"f-title-small\"><a
+        href=\"/app\">Android & iPhone App</a></li>\r\n\t\t\t\t<li>\r\n\t\t\t<div
+        class=\"f-mobile\">\r\n\t\t\t\t\t\t<form action=\"\" method=\"post\" style=\"height:
+        25px;\"> \r\n\t\t\t<input type=\"hidden\" name=\"isMobile\" value=\"1\">\r\n\t\t\t<input
+        type=\"submit\" class=\"mobileview\" style=\"cursor: pointer;\" value=\"Mobile
+        View\">\r\n\t\t\t</form>\r\n\t\t</div>\r\n\t\t</li>\r\n\t</ul>\r\n</div>\r\n\r\n\r\n</footer>\r\n\r\n\r\n</div>\r\n<script>\r\ndocument.addEventListener(\"DOMContentLoaded\",
+        () => {\r\n  grecaptcha.enterprise.ready(async () => {\r\n    try {\r\n      const
+        token = await grecaptcha.enterprise.execute(\r\n        \"6LdgTVUsAAAAAIQTvFhKGtOKeUrFvanXSkMyxii2\",\r\n
+        \       { action: \"PAGE_LOAD\" }\r\n      );\r\n\r\n      // Send the token
+        to the backend\r\n      fetch('/recaptcha-monitor.php', {\r\n        method:
+        'POST',\r\n        headers: { 'Content-Type': 'application/json' },\r\n        body:
+        JSON.stringify({ token: token, action: 'PAGE_LOAD' })\r\n      });\r\n\r\n
+        \   } catch (e) {\r\n      console.warn(\"reCAPTCHA failed\", e);\r\n    }\r\n
+        \ });\r\n});\r\n</script>\r\n\r\n\r\n<script>(function(){function c(){var
+        b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var
+        d=b.createElement('script');d.innerHTML=\"window.__CF$cv$params={r:'a6e1a433683b4ec5',t:'MTc5Nzk2ODg3OA=='};var
+        l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new
+        URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6e1a433683b4ec5',a=document.createElement('script');a.src=o?new
+        URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);\";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var
+        a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else
+        if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var
+        e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>\r\n</html>"
+    headers:
+      CF-RAY:
+      - a6e1a433683b4ec5-MAD
+      Cache-Control:
+      - no-store, no-cache, must-revalidate
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - zstd
+      Content-Type:
+      - text/html; charset=UTF-8
+      Date:
+      - Tue, 22 Dec 2026 19:47:58 GMT
+      Nel:
+      - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+      Report-To:
+      - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3A6l%2Fmqap1pOU%2B%2FX5vJMlWKSmme3HZ6ECBsaptqdbw21rtYRjyoaXXMSE73ddwHFqVrRaJZdOpHlcxBtVjMGWUzS6zp5fmuz%2Fn%2FhXzVuf6Miqu%2BgV6w57kAEBC3zgDz7lpsatyfYT6MVZPMoYV4Lvj8XQ%3D"}]}'
+      Server:
+      - cloudflare
+      Set-Cookie:
+      - PHPSESSID=6324be5dabd9da241c7cb0670ba2196b; path=/; HttpOnly
+      Transfer-Encoding:
+      - chunked
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      expires:
+      - Thu, 19 Nov 1981 08:52:00 GMT
+      pragma:
+      - no-cache
+      vary:
+      - User-Agent,Accept-Encoding
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - '*/*'
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle/feed
+  response:
+    body:
+      string: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\"
+        xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n\n<title><![CDATA[The
+        Return of Sherlock Holmes by Sir Arthur Conan Doyle]]></title>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<language>en-us</language>\n<copyright>&#169;
+        2026 LoyalBooks.com</copyright>\n<itunes:author>Loyal Books</itunes:author>\n\n<itunes:subtitle><![CDATA[A
+        young gambler is found shot dead in a closed room. Dr. Watson, who still mourns
+        the disappearance of his famous friend is intrigued enough to step out of
+        his house and take a look at the crime scene...]]></itunes:subtitle>\n\n<itunes:summary><![CDATA[A
+        young gambler is found shot dead in a closed room. Dr. Watson, who still mourns
+        the disappearance of his famous friend is intrigued enough to step out of
+        his house and take a look at the crime scene. A crowd has gathered there,
+        curiously gazing up at the room where the crime is supposed to have taken
+        place. Watson inadvertently jostles against an elderly, deformed man and knocks
+        a stack of books from the fellow's hand. The man curses Watson vilely and
+        disappears into the throng. It suddenly occurs to Watson that one of the books
+        that he had helped the stranger pick up had seemed familiar... Thus begins
+        the first thrilling story, The Adventure of the Empty House, in The Return
+        of Sherlock Holmes by Sir Arthur Conan Doyle, which was published after what
+        Holmes enthusiasts call the Great Hiatus.\r\n\r\nThe Return of Sherlock Holmes
+        was published in 1905. In 1891, Sir Arthur Conan Doyle was completely exasperated
+        by the seemingly endless appetite of readers who welcomed each new Sherlock
+        Holmes story with the greatest delight. He wrote to his mother confessing
+        that he was \u201Cthinking of slaying Holmes... He takes my mind from better
+        things.\u201D His mother's famous reply, \u201CYou won't, you can't, you mustn't!\u201D
+        only echoed the voice of his readers. However, in 1893, Conan Doyle did the
+        unthinkable; he finished off Holmes in the Reichenbach Falls in The Final
+        Problem and thought he had done with the man for good.\r\n\r\nHe hadn't reckoned
+        with his readers. There was a flood of protest. Letters to the editors of
+        newspapers, a stream of mail to his publishers and himself, all demanding
+        that Holmes be kept alive. Finally, he gave in and The Return of Sherlock
+        Holmes was greeted with huge delight. Though The Hound of the Baskervilles
+        came out in 1902, it was set in a time before Holmes' \u201Cdeath.\u201D \r\n\r\nThe
+        Return of Sherlock Holmes is a collection of 13 stories. Among them are The
+        Adventure of the Norwood Builder, a tale of a reclusive old bachelor who suddenly
+        vanishes, The Adventure of the Dancing Men, a delightful puzzle involving
+        a mysterious message that contains a series of stick figures, The Adventure
+        of the Solitary Cyclist in which a lovely young governess is being stalked
+        by a man on a bicycle, and many others. The last story, The Adventure of the
+        Second Stain has Watson revealing that Holmes is now completely retired and
+        would not like Watson to write any more stories about him!\r\n\r\nThe Return
+        of Sherlock Holmes is indeed a delightful continuation of the Holmes saga
+        and a great addition to your repertoire!\r\n]]></itunes:summary>\n\n<description><![CDATA[A
+        young gambler is found shot dead in a closed room. Dr. Watson, who still mourns
+        the disappearance of his famous friend is intrigued enough to step out of
+        his house and take a look at the crime scene. A crowd has gathered there,
+        curiously gazing up at the room where the crime is supposed to have taken
+        place. Watson inadvertently jostles against an elderly, deformed man and knocks
+        a stack of books from the fellow's hand. The man curses Watson vilely and
+        disappears into the throng. It suddenly occurs to Watson that one of the books
+        that he had helped the stranger pick up had seemed familiar... Thus begins
+        the first thrilling story, The Adventure of the Empty House, in The Return
+        of Sherlock Holmes by Sir Arthur Conan Doyle, which was published after what
+        Holmes enthusiasts call the Great Hiatus.\r\n\r\nThe Return of Sherlock Holmes
+        was published in 1905. In 1891, Sir Arthur Conan Doyle was completely exasperated
+        by the seemingly endless appetite of readers who welcomed each new Sherlock
+        Holmes story with the greatest delight. He wrote to his mother confessing
+        that he was \u201Cthinking of slaying Holmes... He takes my mind from better
+        things.\u201D His mother's famous reply, \u201CYou won't, you can't, you mustn't!\u201D
+        only echoed the voice of his readers. However, in 1893, Conan Doyle did the
+        unthinkable; he finished off Holmes in the Reichenbach Falls in The Final
+        Problem and thought he had done with the man for good.\r\n\r\nHe hadn't reckoned
+        with his readers. There was a flood of protest. Letters to the editors of
+        newspapers, a stream of mail to his publishers and himself, all demanding
+        that Holmes be kept alive. Finally, he gave in and The Return of Sherlock
+        Holmes was greeted with huge delight. Though The Hound of the Baskervilles
+        came out in 1902, it was set in a time before Holmes' \u201Cdeath.\u201D \r\n\r\nThe
+        Return of Sherlock Holmes is a collection of 13 stories. Among them are The
+        Adventure of the Norwood Builder, a tale of a reclusive old bachelor who suddenly
+        vanishes, The Adventure of the Dancing Men, a delightful puzzle involving
+        a mysterious message that contains a series of stick figures, The Adventure
+        of the Solitary Cyclist in which a lovely young governess is being stalked
+        by a man on a bicycle, and many others. The last story, The Adventure of the
+        Second Stain has Watson revealing that Holmes is now completely retired and
+        would not like Watson to write any more stories about him!\r\n\r\nThe Return
+        of Sherlock Holmes is indeed a delightful continuation of the Holmes saga
+        and a great addition to your repertoire!\r\n]]></description>\n\n<itunes:keywords><![CDATA[The
+        Return of Sherlock Holmes, Sir Arthur Conan Doyle, Adventure, Fiction, Literature,
+        Mystery, Short stories, loyalbooks.com, Loyal Books, audio books, audiobook,
+        free audio books, ebooks]]></itunes:keywords>\n\n<itunes:explicit>clean</itunes:explicit>\n\n<itunes:owner>\n<itunes:name>Loyal
+        Books</itunes:name>\n<itunes:email>feeds@loyalbooks.com</itunes:email>\n</itunes:owner>\n\n<itunes:image
+        href=\"http://www.loyalbooks.com/image/feed/Return-of-Sherlock-Holmes.jpg\"
+        />\n<image>\n<url>http://www.loyalbooks.com/image/feed/Return-of-Sherlock-Holmes.jpg</url>\n<title><![CDATA[The
+        Return of Sherlock Holmes by Sir Arthur Conan Doyle]]></title>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n</image>\n\n<atom:link
+        href=\"http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle/feed\"
+        rel=\"self\" type=\"application/rss+xml\" />\n\n<itunes:category text=\"Arts\">\n<itunes:category
+        text=\"Literature\" />\n</itunes:category>\n\n<ttl>43,200</ttl>\n\n<item>\n<title><![CDATA[01
+        \u2013 The Adventure of the Empty House, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_01_doyle_64kb.mp3\"
+        length=\"12000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_01_doyle_64kb.mp3</guid>\n<pubDate>Fri,
+        02 Jan 2026 00:00:00 +0000</pubDate>\n<itunes:duration>25:56</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[02
+        \u2013 The Adventure of the Empty House, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_02_doyle_64kb.mp3\"
+        length=\"11000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_02_doyle_64kb.mp3</guid>\n<pubDate>Thu,
+        01 Jan 2026 00:00:00 +0000</pubDate>\n<itunes:duration>23:21</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[03
+        \u2013 The Adventure of the Norwood Builder, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_03_doyle_64kb.mp3\"
+        length=\"11000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_03_doyle_64kb.mp3</guid>\n<pubDate>Wed,
+        31 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>23:41</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[04
+        \u2013 The Adventure of the Norwood Builder, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_04_doyle_64kb.mp3\"
+        length=\"13000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_04_doyle_64kb.mp3</guid>\n<pubDate>Tue,
+        30 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>28:01</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[05
+        \u2013 The Adventure of the Dancing Men, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_05_doyle_64kb.mp3\"
+        length=\"13000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_05_doyle_64kb.mp3</guid>\n<pubDate>Mon,
+        29 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>28:01</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[06
+        \u2013 The Adventure of the Dancing Men, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_06_doyle_64kb.mp3\"
+        length=\"15000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_06_doyle_64kb.mp3</guid>\n<pubDate>Sun,
+        28 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>32:04</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[07
+        \u2013 The Adventure of the Solitary Cyclist, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_07_doyle_64kb.mp3\"
+        length=\"11000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_07_doyle_64kb.mp3</guid>\n<pubDate>Sat,
+        27 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>23:21</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[08
+        \u2013 The Adventure of the Solitary Cyclist, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_08_doyle_64kb.mp3\"
+        length=\"12000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_08_doyle_64kb.mp3</guid>\n<pubDate>Fri,
+        26 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>26:13</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[09
+        \u2013 The Adventure of the Priory School, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_09_doyle_64kb.mp3\"
+        length=\"16000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_09_doyle_64kb.mp3</guid>\n<pubDate>Thu,
+        25 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>33:32</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[10
+        \u2013 The Adventure of the Priory School, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_10_doyle_64kb.mp3\"
+        length=\"14000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_10_doyle_64kb.mp3</guid>\n<pubDate>Wed,
+        24 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>30:35</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[11
+        \u2013 The Adventure of Black Peter, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_11_doyle_64kb.mp3\"
+        length=\"10000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_11_doyle_64kb.mp3</guid>\n<pubDate>Tue,
+        23 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>22:43</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[12
+        \u2013 The Adventure of Black Peter, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_12_doyle_64kb.mp3\"
+        length=\"12000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_12_doyle_64kb.mp3</guid>\n<pubDate>Mon,
+        22 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>25:37</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[13
+        \u2013 The Adventure of Charles Augustus Milverton, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_13_doyle_64kb.mp3\"
+        length=\"11000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_13_doyle_64kb.mp3</guid>\n<pubDate>Sun,
+        21 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>24:40</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[14
+        \u2013 The Adventure of Charles Augustus Milverton, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_14_doyle_64kb.mp3\"
+        length=\"9000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_14_doyle_64kb.mp3</guid>\n<pubDate>Sat,
+        20 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>18:59</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[15
+        \u2013 The Adventure of the Six Napoleons, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_15_doyle_64kb.mp3\"
+        length=\"8000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_15_doyle_64kb.mp3</guid>\n<pubDate>Fri,
+        19 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>18:06</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[16
+        \u2013 The Adventure of the Six Napoleons, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_16_doyle_64kb.mp3\"
+        length=\"13000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_16_doyle_64kb.mp3</guid>\n<pubDate>Thu,
+        18 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>28:48</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[17
+        \u2013 The Adventure of the Three Students, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_17_doyle_64kb.mp3\"
+        length=\"9000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_17_doyle_64kb.mp3</guid>\n<pubDate>Wed,
+        17 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>18:49</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[18
+        \u2013 The Adventure of the Three Students, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_18_doyle_64kb.mp3\"
+        length=\"8000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_18_doyle_64kb.mp3</guid>\n<pubDate>Tue,
+        16 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>16:45</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[19
+        \u2013 The Adventure of the Golden Pince-Nez, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_19_doyle_64kb.mp3\"
+        length=\"10000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_19_doyle_64kb.mp3</guid>\n<pubDate>Mon,
+        15 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>21:47</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[20
+        \u2013 The Adventure of the Golden Pince-Nez, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_20_doyle_64kb.mp3\"
+        length=\"15000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_20_doyle_64kb.mp3</guid>\n<pubDate>Sun,
+        14 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>32:45</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[21
+        \u2013 The Adventure of the Missing Three-Quarter, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_21_doyle_64kb.mp3\"
+        length=\"9000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_21_doyle_64kb.mp3</guid>\n<pubDate>Sat,
+        13 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>19:16</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[22
+        \u2013 The Adventure of the Missing Three-Quarter, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_22_doyle_64kb.mp3\"
+        length=\"11000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_22_doyle_64kb.mp3</guid>\n<pubDate>Fri,
+        12 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>23:21</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[23
+        \u2013 The Adventure of the Abbey Grange, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_23_doyle_64kb.mp3\"
+        length=\"13000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_23_doyle_64kb.mp3</guid>\n<pubDate>Thu,
+        11 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>28:57</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[24
+        \u2013 The Adventure of the Abbey Grange, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_24_doyle_64kb.mp3\"
+        length=\"11000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_24_doyle_64kb.mp3</guid>\n<pubDate>Wed,
+        10 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>24:56</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[25
+        \u2013 The Adventure of the Second Stain, part 1]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_25_doyle_64kb.mp3\"
+        length=\"15000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_25_doyle_64kb.mp3</guid>\n<pubDate>Tue,
+        09 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>31:59</itunes:duration>\n</item>\n\n<item>\n<title><![CDATA[26
+        \u2013 The Adventure of the Second Stain, part 2]]></title>\n<itunes:author><![CDATA[Sir
+        Arthur Conan Doyle]]></itunes:author>\n<itunes:summary>More great books at
+        LoyalBooks.com</itunes:summary>\n<description>More great books at LoyalBooks.com</description>\n<link>http://www.loyalbooks.com/book/the-return-of-sherlock-holmes-by-sir-arthur-conan-doyle</link>\n<enclosure
+        url=\"http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_26_doyle_64kb.mp3\"
+        length=\"16000000\" type=\"audio/mpeg\" />\n<guid>http://www.archive.org/download/return_holmes_0708_librivox/returnofholmes_26_doyle_64kb.mp3</guid>\n<pubDate>Mon,
+        08 Dec 2025 00:00:00 +0000</pubDate>\n<itunes:duration>34:45</itunes:duration>\n</item>\n\n</channel>\n</rss>"
+    headers:
+      CF-RAY:
+      - a6e1a43d99e44ec5-MAD
+      Cache-Control:
+      - max-age=172800
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - zstd
+      Content-Type:
+      - application/xml; charset=UTF-8
+      Date:
+      - Tue, 22 Dec 2026 19:48:00 GMT
+      Nel:
+      - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+      Report-To:
+      - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AFdfZsq%2Bl4je5v5HB0OYcFGEzeoVACAYPxvVwhua2OZ8L5mwiXsoOPG5PgliDNKh3S%2FiuzEN3YdgOKJtYeuKWv9jj3D%2F5jdPJZv9m%2FixNtdy27N5pu9cSrDUYamLAsTPzgeL%2FeTARIwpezMNLxb4cVY8%3D"}]}'
+      Server:
+      - cloudflare
+      Transfer-Encoding:
+      - chunked
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      expires:
+      - Thu, 24 Dec 2026 19:48:00 GMT
+      vary:
+      - User-Agent
+    status:
+      code: 200
+      message: OK
+version: 1

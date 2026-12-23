@@ -2,15 +2,20 @@ from dataclasses import dataclass
 
 from audiobooker.base import AudioBook
 from audiobooker.scrappers import AudioBookSource
-from audiobooker.utils import get_soup, iter_sitemap_urls
+from audiobooker.scrappers.wordpress import WordPressSource
+from audiobooker.exceptions import ParseErrorException
+from audiobooker.utils import get_soup
 
 
 @dataclass
 class HPTalesAudioBook:
     url: str
+    session: object = None
 
-    def parse_page(self):
-        soup = get_soup(self.url)
+    def parse_page(self, soup=None, **request):
+        if soup is not None and request:
+            raise TypeError(f"parse_page() takes {list(request)} only without a page")
+        soup = soup or get_soup(self.url, **request)  # timeout= and the like
         if not soup:
             return None
 
@@ -23,8 +28,11 @@ class HPTalesAudioBook:
 
         root = soup.find("div", {"class": "audioigniter-root"})
         if not root or not root.get("data-tracks-url"):
-            return None
-        data = AudioBookSource.session.get(root["data-tracks-url"]).json()
+            raise ParseErrorException("No player found")
+        sess = self.session if self.session is not None else AudioBookSource.session
+        tracks = sess.get(root["data-tracks-url"], timeout=30)
+        tracks.raise_for_status()
+        data = tracks.json()
 
         tags += list(set(s["subtitle"] for s in data if s.get("subtitle")))
         streams = [s["audio"] for s in data if s.get("audio")]
@@ -33,36 +41,20 @@ class HPTalesAudioBook:
             title=title,
             streams=streams,
             tags=tags,
+            genres=["Fantasy"],
             language="en",
         )
 
 
-class HPTalesAudioBooks(AudioBookSource):
+class HPTalesAudioBooks(WordPressSource):
+    base_url = "https://hpaudiotales.com"
+
+    def read_book(self, url, soup):
+        return HPTalesAudioBook(url=url, session=self.session).parse_page(soup)
 
     def iterate_popular(self):
-        soup = get_soup("https://hpaudiotales.com")
-        if not soup:
-            return
-        seen = set()
-        for a in soup.find_all("a", href=True):
-            href = str(a["href"])
-            if "hpaudiotales.com" not in href or href in seen:
-                continue
-            if any(x in href for x in ["/category/", "/tag/", "/page/", "/#", "/wp-"]):
-                continue
-            seen.add(href)
-            try:
-                book = HPTalesAudioBook(url=href).parse_page()
-                if book:
-                    yield self._tag(book)
-            except Exception:
-                continue
+        skipped = ("/category/", "/tag/", "/page/", "/#", "/wp-")
+        yield from self._popular(href for href in self._links() if not any(x in href for x in skipped))
 
-    def iterate_all(self):
-        for url in iter_sitemap_urls("https://hpaudiotales.com/wp-sitemap-posts-post-1.xml"):
-            try:
-                book = HPTalesAudioBook(url=url).parse_page()
-                if book:
-                    yield self._tag(book)
-            except Exception:
-                continue
+    def _urls(self):
+        return self._sitemap_urls("https://hpaudiotales.com/wp-sitemap-posts-post-1.xml")
