@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0a1](https://github.com/LeMetadatarr/audiobooker/tree/1.0.0a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.2a1...1.0.0a1)
+
+**Breaking changes:**
+
+- build!: require Python 3.11 or later [\#53](https://github.com/LeMetadatarr/audiobooker/pull/53) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.10.2a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.2a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.1a1...0.10.2a1)
