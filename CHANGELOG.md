@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1a1](https://github.com/LeMetadatarr/audiobooker/tree/1.0.1a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.0.0a1...1.0.1a1)
+
+**Merged pull requests:**
+
+- fix: keep the books beside one bad page, and raise in the helpers [\#55](https://github.com/LeMetadatarr/audiobooker/pull/55) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.0a1](https://github.com/LeMetadatarr/audiobooker/tree/1.0.0a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.2a1...1.0.0a1)
