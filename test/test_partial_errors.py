@@ -87,7 +87,7 @@ def test_a_failed_book_page_costs_that_book_only(method, args, caplog):
     got, error = _books(GoldenAudioBooks, site, method, *args)
     assert [b.title for b in got] == ["King a", "King c"]
     assert error is None
-    assert urls[1] in caplog.text and "1 book page(s) skipped" in caplog.text
+    assert urls[1] in caplog.text and "1 of 3 book pages failed" in caplog.text
     assert site.asked.count(urls[1]) == 1
 
 
@@ -123,7 +123,7 @@ def test_a_failed_loyalbooks_feed_costs_that_book_only(caplog):
     site.pages[f"{urls[1]}/feed"] = 503
     got, error = _books(LoyalBooks, site, "search", "emma")
     assert [b.title for b in got] == ["Emma 0", "Emma 2", "Emma 3", "Emma 4", "Emma 5"]
-    assert error is None and urls[1] in caplog.text and "1 book page(s) skipped" in caplog.text
+    assert error is None and urls[1] in caplog.text and "1 of 6 book pages failed" in caplog.text
 
 
 def test_a_failed_genre_page_leaves_the_other_genres():
@@ -281,3 +281,52 @@ def test_two_channels_are_named_apart(caplog):
 def test_two_sources_of_one_class_are_named_apart():
     with pytest.raises(ScrappingError, match="_Broken #1.*_Broken #2"):
         list(search_by_title("Emma", sources=[_Broken(), _Broken()]))
+
+
+@pytest.mark.parametrize("method", ["search", "search_by_title"])
+def test_a_search_whose_only_hit_is_a_failed_page_raises(method):
+    urls, site = _golden()
+    bad = f"{GOLDEN}/dracula/"
+    site.pages[bad] = 503
+    site.pages[f"{GOLDEN}/?s=dracula"] = _listing({bad: "Dracula"})
+    site.pages[SITEMAPS["golden"]] = _urlset([bad, *urls])
+    got, error = _books(GoldenAudioBooks, site, method, "dracula")
+    assert got == [] and bad in str(error)
+
+
+def test_a_search_by_tag_over_the_catalogue_raises_without_a_hit():
+    urls, site = _golden(b=503)
+    got, error = _books(GoldenAudioBooks, site, "search_by_tag", "qzxqzx")
+    assert got == [] and urls[1] in str(error)
+
+
+def test_an_audio_anarchy_search_without_a_hit_raises_for_a_failed_page():
+    failed = _anarchy()[0][0]
+    urls, site = _anarchy(**{failed: 503})
+    got, error = _books(AudioAnarchy, site, "search", "qzxqzxqzx")
+    assert got == [] and failed in str(error)
+
+
+class _Shelf(AudioBookSource):
+    """One book, and one page that fails: the searches of the base class."""
+
+    iterate_popular = search_by_narrator = lambda self, *args: iter([])
+
+    def _catalogue(self, failed):
+        failed.ok(True)
+        yield AudioBook(title="Emma", streams=["a"])
+        failed.skip("http://x/bad", ScrappingError("503"))
+
+
+@pytest.mark.parametrize("query, titles", [("Emma", ["Emma"]), ("qzxqzx", [])])
+def test_the_base_search_raises_only_without_a_hit(query, titles):
+    got, error = _drain(_Shelf().search(query))
+    assert [b.title for b in got] == titles
+    assert (error is None) == bool(titles)
+
+
+@pytest.mark.parametrize("method, arg", [("iterate_by_author", "qzxqzx"), ("iterate_by_tag", "qzxqzx")])
+def test_a_filtered_listing_without_a_hit_raises_for_a_failed_page(method, arg):
+    urls, site = _golden(b=503)
+    got, error = _books(GoldenAudioBooks, site, method, arg)
+    assert got == [] and urls[1] in str(error)

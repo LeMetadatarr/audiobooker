@@ -107,6 +107,25 @@ class TestIterSitemapUrls(unittest.TestCase):
                     got.append(url)
         self.assertEqual(got, ["http://x/page"])
 
+    def test_a_sitemap_with_bad_entries_raises_after_the_others(self):
+        index = MagicMock()
+        index.has_urls.return_value = False
+        index.has_sitemaps.return_value = True
+        index.get_sitemaps.return_value = [MagicMock(loc="http://x/busy.xml"),
+                                           MagicMock(loc="http://x/good.xml")]
+        busy = MagicMock()  # an error page that is well-formed XML
+        busy.has_urls.return_value = True
+        busy.get_urls.side_effect = TypeError("unexpected keyword argument 'body'")
+        good = MagicMock()
+        good.has_urls.return_value = True
+        good.get_urls.return_value = ["http://x/page"]
+        got = []
+        with patch("sitemapparser.SiteMapParser", side_effect=[index, busy, good]):
+            with self.assertRaisesRegex(ScrappingError, "busy.xml"):
+                for url in iter_sitemap_urls("http://x/index.xml"):
+                    got.append(url)
+        self.assertEqual(got, ["http://x/page"])
+
     def test_yields_urls(self):
         sm = MagicMock()
         sm.has_urls.return_value = True
