@@ -1,4 +1,5 @@
 """``get_html``: a time limit, and no certificate check only after a certificate error."""
+import importlib
 import logging
 import socket
 import threading
@@ -213,3 +214,81 @@ def test_another_downloader_of_the_sitemap_library_stays(monkeypatch):
     monkeypatch.setattr(requests, "get", lambda url, **kwargs: Reply())
     assert list(utils.iter_sitemap_urls("http://x/sitemap.xml")) == ["http://x/a"]
     assert site_map_parser.download_uri_data is own
+
+
+class Limited(Session):
+    """A session with a time limit of its own, as curl_cffi and unblock_requests have."""
+
+    def __init__(self, timeout, *answers):
+        super().__init__(*answers)
+        self.timeout = timeout
+
+
+@pytest.mark.parametrize("own, sent", [(120, [{}]), (None, [{"timeout": 30}])])
+def test_the_time_limit_of_the_session_stays(monkeypatch, own, sent):
+    session = Limited(own, Reply())
+    monkeypatch.setattr(AudioBookSource, "session", session)
+    assert utils.get_html(URL) == "<html>"
+    assert session.calls == sent
+    session.calls.clear()
+    assert utils.get_html(URL, timeout=5) == "<html>"
+    assert session.calls == [{"timeout": 5}]
+
+
+def test_a_session_whose_get_takes_no_time_limit(monkeypatch):
+    class Plain:
+        def get(self, url):
+            return Reply()
+
+    monkeypatch.setattr(AudioBookSource, "session", Plain())
+    assert utils.get_html(URL) == "<html>"
+
+
+@pytest.mark.parametrize("module, name", [
+    ("audioanarchy", "AudioAnarchyAudioBook"),
+    ("darkerprojects", "DarkerProjectsAudioBook"),
+    ("goldenaudiobooks", "GoldenAudioBooksAudioBook"),
+    ("hpaudiotales", "HPTalesAudioBook"),
+    ("stephenkingaudiobooks", "StephenKingAudioBook"),
+])
+def test_parse_page_without_a_page_takes_a_time_limit(monkeypatch, module, name):
+    reply = Reply()
+    reply.text = "<html></html>"
+    session = use(monkeypatch, reply)
+    scrapper = importlib.import_module(f"audiobooker.scrappers.{module}")
+    getattr(scrapper, name)(url=URL).parse_page(timeout=5)
+    assert session.calls == [{"timeout": 5}]
+
+
+def test_a_proxy_whose_certificate_fails_is_asked_again_without_the_check(monkeypatch, caplog):
+    class Recorded(requests.Session):
+        calls = []
+
+        def get(self, url, **kwargs):
+            self.calls.append(kwargs.get("verify"))
+            return super().get(url, **kwargs)
+
+    monkeypatch.setattr(AudioBookSource, "session", Recorded())
+    server = socket.create_server(("127.0.0.1", 0))
+    kept = []
+
+    def serve():  # no TLS at all: the handshake with the https proxy fails
+        while True:
+            try:
+                connection, _ = server.accept()
+            except OSError:
+                return
+            kept.append(connection)
+            connection.sendall(b"no TLS here\r\n")
+            connection.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    try:
+        proxy = "https://127.0.0.1:%d" % server.getsockname()[1]
+        with caplog.at_level(logging.WARNING, logger="audiobooker"):
+            with pytest.raises(ScrappingError):
+                utils.get_html("https://books.invalid/", proxies={"https": proxy}, timeout=5)
+        assert Recorded.calls == [None, False]
+        assert "books.invalid" in caplog.text
+    finally:
+        server.close()
