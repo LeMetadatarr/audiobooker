@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.1a1) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.0a1...0.10.1a1)
+
+**Merged pull requests:**
+
+- fix: search the HTML sources without reading the whole catalogue [\#40](https://github.com/LeMetadatarr/audiobooker/pull/40) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.10.0a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.0a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.9.4a1...0.10.0a1)

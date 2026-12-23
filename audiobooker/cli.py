@@ -156,6 +156,7 @@ def cmd_search(query, method, n, min_score, source, language,
                min_duration, max_duration, timeout, verbose):
     """Live search across all web sources."""
     from audiobooker import search as live_search
+    from audiobooker.exceptions import ScrappingError
     from audiobooker.scrappers.librivox import Librivox
     from audiobooker.scrappers.loyalbooks import LoyalBooks
     from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
@@ -164,20 +165,23 @@ def cmd_search(query, method, n, min_score, source, language,
 
     sources = [Librivox(), LoyalBooks(), AudioAnarchy(), DarkerProjects(), GoldenAudioBooks()]
     count = 0
-    for book in live_search(query, sources=sources, timeout=timeout,
-                            max_per_source=n):
-        if source and book.source != source:
-            continue
-        if language and book.language != language:
-            continue
-        if min_duration and book.runtime < min_duration:
-            continue
-        if max_duration and book.runtime > max_duration:
-            continue
-        _print_book(book, verbose)
-        count += 1
-        if count >= n:
-            break
+    try:
+        for book in live_search(query, sources=sources, timeout=timeout,
+                                max_per_source=n):
+            if source and book.source != source:
+                continue
+            if language and book.language != language:
+                continue
+            if min_duration and book.runtime < min_duration:
+                continue
+            if max_duration and book.runtime > max_duration:
+                continue
+            _print_book(book, verbose)
+            count += 1
+            if count >= n:
+                break
+    except ScrappingError as exc:
+        raise click.ClickException(str(exc)) from exc
     if not count:
         click.echo("No results.")
 

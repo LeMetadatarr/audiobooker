@@ -24,6 +24,24 @@ def search(
 Results arrive after the timeout (or when all sources finish) and are sorted
 by `score` descending. Books scoring below **0.45** are filtered out.
 
+## Failed sources
+
+A source that fails or does not finish in time logs a warning with its name, and
+the search returns the books of the others. When all sources fail, the search
+raises `audiobooker.exceptions.ScrappingError` with the cause of each source,
+after any books that arrived:
+
+```python
+from audiobooker import search
+from audiobooker.exceptions import ScrappingError
+
+try:
+    for book in search("Conan"):
+        print(book.title)
+except ScrappingError as error:
+    print(error)
+```
+
 ## Parameters
 
 | Parameter | Default | Description |

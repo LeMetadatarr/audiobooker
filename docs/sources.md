@@ -23,21 +23,58 @@ All methods return lazy iterables of `AudioBook`.
 
 A request can fail by a timeout, a connection error, a cut answer, an HTTP
 error, or an answer that is not the expected page, such as a bot challenge with
-status 200. A page that does not exist (HTTP 404 or 410) and a page without audio
-are no book, not a failure.
+status 200. It raises `audiobooker.exceptions.ScrappingError`. A page that does
+not exist (HTTP 404 or 410) and a page without audio are no book, not a failure.
 
 A listing that reads several parts goes on when one of them fails: the title,
 author and tag searches, each LibriVox query, each results page query, book page,
 feed, genre page, section and sitemap. It yields every book of the parts that
-work, and then raises one `audiobooker.exceptions.ScrappingError` that names the
-failed parts. A caller that takes only the first books sees no error. `list()`
-on the search raises, so read the iterator in a loop to keep the books that came
-first. After ten parts that fail one after the other, the listing stops with the
-same error.
+work, and then raises one `ScrappingError` that names the failed parts. A caller
+that takes only the first books sees no error. `list()` on the search raises, so
+read the iterator in a loop to keep the books that came first. After ten parts
+that fail one after the other, the listing stops with the same error. A part
+that works starts the count again.
 
-`audiobooker.search` does not raise for a source. It returns the books of the
-others and logs a warning that names each source that failed or did not finish
-in time.
+`audiobooker.search` does not raise while one source works. It returns the books
+and logs a warning that names each source that failed or did not finish in time.
+When all sources fail, it raises one `ScrappingError` that lists each source
+with its cause, after any books that arrived.
+
+## Librivox
+
+```python
+from audiobooker.scrappers.librivox import Librivox
+```
+
+- **Site:** librivox.org
+- **Catalogue:** ~18 000 books
+- **API:** REST JSON, the fastest source. No HTML scraping needed
+- **Native search:** title and author. The API ignores narrator and tag, so
+  `search_by_narrator` and `search_by_tag` give no books
+- **Genres:** 30+
+- **Language:** many; normalised to ISO 639-1
+- **Streams:** direct MP3 archive URLs
+
+### Title search
+
+`search_by_title` returns the books with exactly this title first, then the
+books whose title starts with it. It does not find words in the middle of a
+title: `Prejudice` does not find `Pride and Prejudice`. To find such a book, use
+`search_by_author`, or build a `BookIndex` and search it. LibriVox titles carry
+no leading English article, so `The Count of Monte Cristo` is searched as
+`Count of Monte Cristo`. A search gives at most 50 books for each request.
+
+### Author search
+
+The API matches the last name of an author. When the full query finds no author,
+`search_by_author` asks for its last word and keeps the books whose author has
+all the words of the query. `hg wells` finds H. G. Wells, and `charlotte bronte`
+finds Charlotte Brontë. It reads the first 50 books of that last name.
+
+`search` gives the title matches and then the author matches. An empty query
+gives nothing.
+
+The streams and chapters of a book come from the `sections` of the API answer.
 
 ### API errors
 
@@ -45,7 +82,8 @@ LibriVox answers HTTP 404 with `Audiobooks could not be found` when nothing
 matches and at the end of the catalogue. That answer is not an error.
 
 `BookIndex.build()` and `update()` pass an error of any source on and keep the
-records of that source as they were.
+records of that source as they were. `audiobooker.search` logs a warning and
+returns the results of the other sources.
 
 ## LoyalBooks
 

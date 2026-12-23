@@ -392,6 +392,10 @@ class YoutubeChannelSource(_YtSourceMixin):
     extract_metadata: bool = True
     title_blacklist: List[str] = field(default_factory=list)
 
+    @property
+    def instance_name(self) -> str:
+        return f"{self.source_name} {self.channel_url}"
+
     def _videos(self):
         return _iter_channel_videos(self.channel_url)
 
@@ -461,6 +465,10 @@ class YoutubePlaylistSource(_YtSourceMixin):
     min_runtime: int = 300
     extract_metadata: bool = True
     title_blacklist: List[str] = field(default_factory=list)
+
+    @property
+    def instance_name(self) -> str:
+        return f"{self.source_name} {self.playlist_url}"
 
     def _videos(self):
         return _iter_playlist_videos(self.playlist_url)

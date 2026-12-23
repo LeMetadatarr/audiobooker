@@ -209,3 +209,60 @@ def test_a_cut_answer_raises_a_scrapping_error(cut, read, monkeypatch):
     monkeypatch.setattr(librivox, "_API", cut)
     with pytest.raises(ScrappingError):
         read(cut)
+
+
+def test_a_good_sitemap_between_failed_ones_starts_the_count_again():
+    urls, site = _golden()
+    good = [f"{GOLDEN}/good{i}.xml" for i in range(12)]
+    bad = [f"{GOLDEN}/bad{i}.xml" for i in range(12)]
+    locs = "".join(f"<sitemap><loc>{loc}</loc></sitemap>" for pair in zip(bad, good) for loc in pair)
+    site.pages[SITEMAPS["golden"]] = f"<sitemapindex>{locs}</sitemapindex>"
+    for loc in bad:
+        site.pages[loc] = 503
+    for loc in good:
+        site.pages[loc] = _urlset(urls)
+    got, error = _books(GoldenAudioBooks, site, "iterate_all")
+    assert "12 part(s) failed" in str(error)
+    assert all(loc in site.asked for loc in good)
+
+
+def test_when_every_source_fails_the_search_raises_and_names_each():
+    with pytest.raises(ScrappingError) as error:
+        list(search_by_title("Emma", sources=[_Broken(), _Stuck()], timeout=0.5))
+    assert "_Broken: down" in str(error.value)
+    assert "_Stuck: no full answer within 0.5s" in str(error.value)
+
+
+def test_a_source_that_answers_with_nothing_is_no_failure():
+    class Empty(AudioBookSource):
+        def iterate_all(self):
+            yield from ()
+
+    assert list(search_by_title("Emma", sources=[Empty(), _Broken()])) == []
+
+
+def test_the_hits_of_failed_sources_come_before_the_error():
+    class Cut(AudioBookSource):
+        def iterate_all(self):
+            yield AudioBook(title="Emma", streams=["a"])
+            raise ScrappingError("cut")
+
+    got, error = _drain(search_by_title("Emma", sources=[Cut()]))
+    assert [b.title for b in got] == ["Emma"] and "Cut: cut" in str(error)
+
+
+def test_two_channels_are_named_apart(caplog):
+    class Channel(youtube.YoutubeChannelSource):
+        def iterate_all(self):
+            raise ScrappingError("down")
+
+    sources = [Channel(channel_url="https://youtube.example/@a"), Channel(channel_url="https://youtube.example/@b")]
+    with pytest.raises(ScrappingError) as error:
+        list(search_by_title("Emma", sources=sources))
+    for url in ("@a", "@b"):
+        assert url in str(error.value) and url in caplog.text
+
+
+def test_two_sources_of_one_class_are_named_apart():
+    with pytest.raises(ScrappingError, match="_Broken #1.*_Broken #2"):
+        list(search_by_title("Emma", sources=[_Broken(), _Broken()]))

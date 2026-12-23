@@ -117,8 +117,11 @@ class _Failures:
 
     def part(self, name: str, books: Iterable) -> Iterable:
         """Yield *books*; record their failure instead of raising it."""
+        before = len(self.errors)
         try:
             yield from books
+            if len(self.errors) == before:
+                self.ok()
         except _GaveUp:
             raise
         except ScrappingError as exc:
@@ -176,6 +179,11 @@ class AudioBookSource:
     @property
     def source_name(self) -> str:
         return self.__class__.__name__
+
+    @property
+    def instance_name(self) -> str:
+        """The name in a warning or error about this one source."""
+        return self.source_name
 
     def _tag(self, book: AudioBook) -> AudioBook:
         """Stamp the source field and return the book."""
