@@ -28,7 +28,9 @@ not exist (HTTP 404 or 410) and a page without audio are no book, not a failure.
 
 A listing goes on when a book page or a feed fails. It skips the page and logs a
 warning for it, and at the end a warning that counts and names the skipped pages.
-It raises `ScrappingError` for them only when no page gives a book.
+It raises `ScrappingError` for them only when it gives no book: a search with no
+hit and a filtered listing without one raise, because a skipped page can be the
+hit.
 
 A listing that reads several parts goes on when one of them fails: the title,
 author and tag searches, each LibriVox query, each results page query, genre

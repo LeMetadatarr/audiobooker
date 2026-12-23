@@ -85,19 +85,21 @@ class AudioAnarchy(AudioBookSource):
                     tags=tags,
                 ).parse_page(page)
 
-    def iterate_all(self):
-        failed = _Failures()
+    def _catalogue(self, failed):
         for url, tags in ((_BASE, ["Anarchy"]), (_BASE + "/radio/", ["Anarchy", "Radio Drama"])):
             for b in failed.part(url, self._section(url, tags, failed)):
                 yield self._tag(b)
+
+    def iterate_all(self):
+        failed = _Failures()
+        yield from self._catalogue(failed)
         failed.raise_if_any()
 
     def search(self, query):
         # one pass: the base search reads every page once for each field
-        for b in self.iterate_all():
-            if (fuzzy_match(query, b.title) or self._by_author(query, b)
-                    or any(fuzzy_match(query, t) for t in b.tags)):
-                yield b
+        yield from self._filtered(
+            lambda b: (fuzzy_match(query, b.title) or self._by_author(query, b)
+                       or any(fuzzy_match(query, t) for t in b.tags)))
 
     def iterate_popular(self):
         # Front page listing is already the curated catalogue

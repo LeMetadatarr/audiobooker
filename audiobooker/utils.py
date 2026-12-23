@@ -191,22 +191,24 @@ def iter_sitemap_urls(url: str):
     :class:`ScrappingError`, after the URLs of the other sitemaps.
     """
     from sitemapparser import SiteMapParser
-    try:
+    children = []
+    try:  # the entries are parsed as they are read
         sm = SiteMapParser(url)
+        if sm.has_urls():
+            for u in sm.get_urls():
+                yield str(u)
+        elif sm.has_sitemaps():
+            children = [str(child.loc) for child in sm.get_sitemaps()]
     except Exception as exc:
         raise ScrappingError(f"sitemap {url} could not be read: {exc}") from exc
-    if sm.has_urls():
-        for u in sm.get_urls():
-            yield str(u)
-    elif sm.has_sitemaps():
-        failed = []
-        for child in sm.get_sitemaps():
-            try:
-                yield from iter_sitemap_urls(str(child.loc))
-            except ScrappingError as exc:
-                failed.append(str(exc))
-        if failed:
-            raise ScrappingError("; ".join(failed))
+    failed = []
+    for child in children:
+        try:
+            yield from iter_sitemap_urls(child)
+        except ScrappingError as exc:
+            failed.append(str(exc))
+    if failed:
+        raise ScrappingError("; ".join(failed))
 
 
 def check_url_availability(url: str, timeout: int = 5) -> bool:

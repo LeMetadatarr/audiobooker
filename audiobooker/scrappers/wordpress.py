@@ -100,6 +100,9 @@ class WordPressSource(AudioBookSource):
         """The address of every post of the site."""
         raise NotImplementedError
 
+    def _catalogue(self, failed: _Failures) -> Iterable[AudioBook]:
+        yield from self._books(self._urls(), failed=failed)
+
     def iterate_all(self) -> Iterable[AudioBook]:
         yield from self._books(self._urls())
 
@@ -197,7 +200,7 @@ class WordPressSource(AudioBookSource):
             if _book_key(book) not in yielded and near(book):
                 yielded.add(_book_key(book))
                 yield book
-        failed.raise_if_any()
+        failed.raise_if_any(found=bool(yielded))
 
     def search(self, query) -> Iterable[AudioBook]:
         yield from self._search(
