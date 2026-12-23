@@ -88,7 +88,8 @@ LibriVox answers HTTP 404 with `Audiobooks could not be found` when nothing
 matches and at the end of the catalogue. That answer is not an error.
 
 `BookIndex.build()` and `update()` pass an error of any source on and keep the
-records of that source as they were. `audiobooker.search` logs a warning and
+records of that source as they were. After a skipped book page, `build()`
+removes no record of that source. `audiobooker.search` logs a warning and
 returns the results of the other sources.
 
 ## LoyalBooks

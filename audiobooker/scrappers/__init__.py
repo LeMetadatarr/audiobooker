@@ -1,4 +1,6 @@
 import abc
+import contextlib
+import contextvars
 import html
 import logging
 import re
@@ -98,6 +100,20 @@ class _GaveUp(ScrappingError):
     """Too many parts failed in a row to go on."""
 
 
+_SKIPPED: contextvars.ContextVar = contextvars.ContextVar("audiobooker_skipped", default=None)
+
+
+@contextlib.contextmanager
+def _skipped_pages():
+    """The addresses of the book pages that a listing skips inside the block."""
+    pages: list = []
+    token = _SKIPPED.set(pages)
+    try:
+        yield pages
+    finally:
+        _SKIPPED.reset(token)
+
+
 class _NoHit(ScrappingError):
     """Book pages were skipped, and nothing that was asked for came out."""
 
@@ -123,6 +139,8 @@ class _Failures:
         """Skip the book page at *url*."""
         LOG.warning("book page skipped: %s: %s", url, exc)
         self.skipped.append((url, exc))
+        if _SKIPPED.get() is not None:
+            _SKIPPED.get().append(url)
         self._count()
 
     def add(self, name: str, exc: ScrappingError):

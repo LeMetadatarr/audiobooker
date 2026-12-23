@@ -36,13 +36,17 @@ CLI
 """
 
 import json
+import logging
 import sqlite3
 import time
 from pathlib import Path
 from typing import Iterable, List, Optional
 
 from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor, AudiobookNarrator
+from audiobooker.scrappers import _skipped_pages
 from audiobooker.utils import score_book
+
+LOG = logging.getLogger(__name__)
 
 _DEFAULT_DB = Path("~/.audiobooker/index.db").expanduser()
 
@@ -245,7 +249,10 @@ class BookIndex:
     # ------------------------------------------------------------------
 
     def build(self, sources=None, progress: bool = True) -> int:
-        """Clear records for the given sources and repopulate from scratch.
+        """Replace the records of the given sources with what they list.
+
+        A source that raises keeps its records. A source that skips a book page
+        keeps the records that it did not give again.
 
         Rebuilds the FTS index after each source completes.
 
@@ -261,12 +268,20 @@ class BookIndex:
             # One transaction: a failure keeps the records of the last complete
             # build, and the FTS index that goes with them.
             try:
-                self._con.execute("DELETE FROM books WHERE source = ?", (name,))
-                for book in source.iterate_all():
-                    self._upsert(book)
-                    count += 1
-                    if progress and count % 50 == 0:
-                        print(f"  {name}: {count} books…", end="\r", flush=True)
+                stale = {row[0] for row in self._con.execute(
+                    "SELECT id FROM books WHERE source = ?", (name,))}
+                with _skipped_pages() as skipped:
+                    for book in source.iterate_all():
+                        stale.discard(self._upsert(book))
+                        count += 1
+                        if progress and count % 50 == 0:
+                            print(f"  {name}: {count} books…", end="\r", flush=True)
+                if skipped:
+                    LOG.warning("%s: %d page(s) skipped, so no old record is removed",
+                                name, len(skipped))
+                else:
+                    self._con.executemany("DELETE FROM books WHERE id = ?",
+                                          [(ident,) for ident in stale])
                 self._fts_rebuild()
             except BaseException:
                 self._con.rollback()
@@ -316,7 +331,7 @@ class BookIndex:
 
     def _upsert(self, book: AudioBook):
         row = _book_to_row(book)
-        self._con.execute("""
+        return self._con.execute("""
             INSERT OR REPLACE INTO books
               (hash, title, description, image, language, year, runtime,
                source, streams, tags, authors, narrator, narrators,
@@ -327,7 +342,7 @@ class BookIndex:
                :source, :streams, :tags, :authors, :narrator, :narrators,
                :genres, :codec, :bitrate, :external_ids, :chapters,
                :authors_text, :tags_text, :narrator_text)
-        """, row)
+        """, row).lastrowid
 
     def _upsert_if_new(self, book: AudioBook) -> Optional[int]:
         """Insert book if not already present. Returns new rowid or None."""
