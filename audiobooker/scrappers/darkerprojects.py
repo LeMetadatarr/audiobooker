@@ -12,8 +12,8 @@ _BASE = "https://darkerprojects.com"
 class DarkerProjectsAudioBook:
     url: str
 
-    def parse_page(self, soup=None):
-        soup = soup or get_soup(self.url)
+    def parse_page(self, soup=None, **request):
+        soup = soup or get_soup(self.url, **request)  # timeout= and the like
         if not soup or not soup.find("h1", {"class": "entry-title"}):
             return None
 

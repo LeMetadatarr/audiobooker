@@ -1,3 +1,4 @@
+import inspect
 import logging
 import random
 import re
@@ -60,6 +61,11 @@ def _is_time_limit(error: Exception) -> bool:
 
 def _is_certificate_error(error: Exception) -> bool:
     """As :func:`_is_time_limit`: the SSLError of either library."""
+    # requests reports a certificate of an HTTPS proxy as a ProxyError with that cause
+    reason = getattr(error.args[0], "reason", None) if error.args else None
+    cause = getattr(reason, "original_error", None)
+    if cause is not None and _is_certificate_error(cause):
+        return True
     return (any(kind.__name__ == "SSLError" for kind in type(error).__mro__)
             or getattr(error, "code", None) in (35, 51, 60))
 
@@ -90,16 +96,27 @@ def _send(session, url: str, kwargs: dict):
     return session.get(url, verify=False, **kwargs)
 
 
+def _needs_time_limit(session) -> bool:
+    """Whether the session has no time limit of its own and its ``get`` takes one."""
+    if getattr(session, "timeout", None) is not None:
+        return False
+    parameters = inspect.signature(session.get).parameters.values()
+    return any(p.name == "timeout" or p.kind is p.VAR_KEYWORD for p in parameters)
+
+
 def get_html(url, **kwargs):
     """The text of *url*, or ``None`` for a page that is gone (404 or 410). Any
     other failure raises :class:`ScrappingError`.
 
-    The time limit is 30 seconds unless ``timeout`` says otherwise.
+    ``timeout`` sets the time limit. Without it the limit of the session
+    applies, and 30 seconds when the session has none.
     """
     from audiobooker.scrappers import AudioBookSource
-    kwargs.setdefault("timeout", 30)
+    session = AudioBookSource.session
+    if _needs_time_limit(session):
+        kwargs.setdefault("timeout", 30)
     try:
-        resp = _send(AudioBookSource.session, url, kwargs)
+        resp = _send(session, url, kwargs)
         if resp.status_code in (404, 410):
             return None
         resp.raise_for_status()

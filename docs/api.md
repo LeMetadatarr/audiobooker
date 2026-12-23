@@ -166,7 +166,9 @@ audiobooker.utils.get_html(url: str, **kwargs) -> str | None
 ```
 
 Returns the text of a page, or `None` for HTTP 404 or 410. Another failure
-raises `ScrappingError`. `timeout` is 30 seconds by default. With `requests`, a
+raises `ScrappingError`. `timeout` sets the time limit. Without it the limit of
+the session applies, and 30 seconds when the session has none. `parse_page()`
+without a page takes `timeout` too. With `requests`, a
 request stops when the site sends nothing for that time. With a `curl_cffi`
 session, it is the limit of the whole request. After an `SSLError` the request is
 sent again without the certificate check, with a warning, unless the call gives

@@ -12,8 +12,8 @@ _SITEMAP = "https://stephenkingaudiobooks.com/wp-sitemap-posts-post-1.xml"
 class StephenKingAudioBook:
     url: str
 
-    def parse_page(self, soup=None):
-        soup = soup or get_soup(self.url)
+    def parse_page(self, soup=None, **request):
+        soup = soup or get_soup(self.url, **request)  # timeout= and the like
         if not soup:
             return None
 
