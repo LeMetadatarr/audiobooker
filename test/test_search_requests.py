@@ -64,7 +64,7 @@ def _posts(name):
 
 def _listing(posts):
     articles = "".join(f'<article><h2><a href="{u}">{t}</a></h2></article>' for u, t in posts.items())
-    return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body>'
+    return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body></html>'
 
 
 def _urlset(urls):
@@ -362,7 +362,7 @@ def _anarchy(**pages):
     """The two sections of AudioAnarchy, with the recorded home page and book page."""
     urls = [f"{AA}/{a['href']}" for a in
             (d.find("a") for d in BeautifulSoup(_fixture("aa"), "html.parser").find_all("div", {"id": "album"}))]
-    radio = f'<div id="frame"><div id="album"><a href="one.html"></a></div></div>'
+    radio = f'<div id="frame"><div id="album"><a href="one.html"></a></div></div></html>'
     site = {AA: _fixture("aa"), f"{AA}/radio/": radio}
     site.update({u: _fixture("aa_book") for u in urls + [f"{AA}/radio/one.html"]})
     site.update(pages)

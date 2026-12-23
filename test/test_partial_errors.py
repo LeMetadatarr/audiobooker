@@ -504,7 +504,8 @@ def test_an_empty_sitemap_in_an_index_is_no_failure():
 
 @pytest.mark.parametrize("cls, home", [(GoldenAudioBooks, GOLDEN), (DarkerProjects, DARKER), (HPTalesAudioBooks, HP)])
 def test_a_front_page_without_a_book_raises(cls, home):
-    site = Site({home: '<html><body class="home"><a href="/about">About</a></body></html>'})
+    site = Site({home: f'<html><body class="home"><a href="{home}/contact/">Contact</a></body></html>',
+                 f"{home}/contact/": '<html><body class="page"><h1>Contact</h1></body></html>'})
     got, error = _drain(cls(session=site).iterate_popular())
     assert got == [] and error is not None
 
@@ -547,3 +548,55 @@ def test_a_cut_sitemap_of_loyalbooks_raises_after_its_books(method, args):
     site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)[:-len("</urlset>")]
     got, error = _drain(getattr(LoyalBooks(session=site), method)(*args))
     assert len(got) == 2 and "sitemap" in str(error)
+
+
+def _cut(page, link):
+    """*page* up to the end of its first *link*."""
+    head, tail = page.split(link, 1)
+    return head + link + tail.split("</a>")[0] + "</a>"
+
+
+def test_a_cut_front_page_raises_after_its_books():
+    urls, site = _golden()
+    page = '<html><body class="home">' + "".join(f'<a href="{u}">King</a>' for u in urls) + "</body></html>"
+    site.pages[GOLDEN] = _cut(page, urls[0])
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_popular())
+    assert [b.title for b in got] == ["King a"] and "cut" in str(error)
+    site.pages[GOLDEN] = page
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_popular())
+    assert len(got) == 3 and error is None
+
+
+def test_a_cut_front_page_of_loyalbooks_raises_after_its_books():
+    page = "<html><body>" + "".join(f'<a href="/book/emma-{n}">Emma</a>' for n in range(2)) + "</body></html>"
+    site = Loyal()
+    site.pages[LOYAL] = _cut(page, "/book/emma-0")
+    got, error = _drain(LoyalBooks(session=site).iterate_popular())
+    assert len(got) == 1 and "cut" in str(error)
+    site.pages[LOYAL] = page
+    got, error = _drain(LoyalBooks(session=site).iterate_popular())
+    assert len(got) == 2 and error is None
+
+
+def test_a_cut_results_page_raises_after_its_books():
+    urls, site = _golden()
+    page = f"{GOLDEN}/?s=king"
+    site.pages[page] = _cut(site.pages[page], urls[0])
+    got, error = _drain(GoldenAudioBooks(session=site).search("king"))
+    assert "King a" in [b.title for b in got] and "cut" in str(error)
+
+
+def test_a_cut_page_of_the_kind_page_is_a_skipped_page():
+    urls, site = _golden()
+    site.pages[urls[1]] = '<html><body class="page"><h1>King b</h1>'
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == [urls[1]]
+
+
+def test_a_cut_section_of_audio_anarchy_raises_after_its_books():
+    urls, site = _anarchy()
+    first = urls[0].removeprefix(AA + "/")
+    site.pages[AA] = _cut(site.pages[AA], first)
+    got, error = _drain(AudioAnarchy(session=site).iterate_all())
+    assert len(got) == 2 and "cut" in str(error)  # the first of the cut section and the radio play
