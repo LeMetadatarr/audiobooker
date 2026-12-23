@@ -2,6 +2,7 @@
 import time
 import unittest
 
+from audiobooker.exceptions import ScrappingError
 from audiobooker.base import AudioBook, BookAuthor, AudiobookNarrator
 from audiobooker.scrappers import AudioBookSource
 from audiobooker.search import (
@@ -106,9 +107,15 @@ class TestSearch(unittest.TestCase):
 
     def test_timeout_path(self):
         slow = FakeSource([_b("Dracula")], delay=2.0)
-        results = list(search_by_title("Dracula", sources=[slow], timeout=0.2))
+        fast = FakeSource([])
+        results = list(search_by_title("Dracula", sources=[slow, fast], timeout=0.2))
         # Slow source cancelled — no results expected
         self.assertEqual(results, [])
+
+    def test_timeout_of_every_source_raises(self):
+        slow = FakeSource([_b("Dracula")], delay=2.0)
+        with self.assertRaises(ScrappingError):
+            list(search_by_title("Dracula", sources=[slow], timeout=0.2))
 
     def test_search_by_author_routes(self):
         src = FakeSource([_b("X", author_last="Lovecraft")])
