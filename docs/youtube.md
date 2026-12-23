@@ -3,9 +3,9 @@
 YouTube channel and playlist sources are optional and require `tutubo`:
 
 ```bash
-pip install audiobooker[youtube]
+uv pip install --prerelease=allow audiobooker[youtube]
 # or
-pip install "tutubo>=4.4.0a1"
+uv pip install --prerelease=allow "tutubo>=4.4.0a1"
 ```
 
 When installed, `TheCybrarian` and `HorrorBabble` are automatically added to

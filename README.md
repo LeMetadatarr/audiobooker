@@ -8,12 +8,14 @@ a unified `AudioBook` dataclass, a local cache, a SQLite index, and a mediavocab
 ## Install
 
 ```bash
-pip install audiobooker
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow audiobooker
 
 # Optional extras
-pip install audiobooker[youtube]   # YouTube channel/playlist sources (tutubo)
-pip install audiobooker[stealth]   # curl_cffi TLS-fingerprint transport
-pip install audiobooker[test]      # pytest + vcrpy (dev only)
+uv pip install --prerelease=allow audiobooker[youtube]   # YouTube channel/playlist sources (tutubo)
+uv pip install --prerelease=allow audiobooker[stealth]   # curl_cffi TLS-fingerprint transport
+uv pip install --prerelease=allow audiobooker[test]      # pytest + vcrpy (dev only)
 ```
 
 ## Quick start
@@ -112,7 +114,7 @@ the scraper instance — this is not automatic, you must pass it explicitly.
 
 **Stealth backend**, for sites that fingerprint the TLS handshake:
 ```bash
-pip install audiobooker[stealth]
+uv pip install --prerelease=allow audiobooker[stealth]
 ```
 ```python
 import os

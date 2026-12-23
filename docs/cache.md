@@ -4,7 +4,7 @@
 subsequent plays are instant without any network access.
 
 ```bash
-pip install audiobooker requests   # requests is required for downloads
+uv pip install --prerelease=allow audiobooker requests   # requests is required for downloads
 ```
 
 ## Cache layout
