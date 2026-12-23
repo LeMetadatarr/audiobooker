@@ -13,6 +13,8 @@ from rapidfuzz import fuzz
 # root type — silence it; we guard with has_urls()/has_sitemaps() ourselves.
 logging.getLogger("sitemapparser").setLevel(logging.ERROR)
 
+LOG = logging.getLogger(__name__)
+
 USER_AGENTS = [
     ('Mozilla/5.0 (X11; Linux x86_64) '
      'AppleWebKit/537.36 (KHTML, like Gecko) '
