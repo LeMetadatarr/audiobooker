@@ -1,5 +1,6 @@
 """A search that reads several parts yields what the good parts give, then raises
 one :class:`ScrappingError` that names the failed ones. No network."""
+import asyncio
 import json
 import socket
 import threading
@@ -8,6 +9,7 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
+import audiobooker
 from audiobooker.search import search_by_title
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
@@ -414,3 +416,62 @@ def test_index_update_with_a_skipped_page_saves_all_and_exits_1(entry, tmp_path,
     assert code == 1 and "1 page(s) skipped" in out
     with BookIndex(db) as index:
         assert sorted(b.title for b in index.iterate_all()) == ["King a", "King c", "Other"]
+
+
+def _listing_of(site):
+    return [book.title for book in GoldenAudioBooks(session=site).iterate_all()]
+
+
+def test_skipped_pages_names_the_pages_that_a_listing_left_out():
+    urls, site = _golden(b=503)
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == [urls[1]]
+
+
+@pytest.mark.parametrize("answer", [404, None])
+def test_skipped_pages_is_empty_for_a_complete_listing(answer):
+    _, site = _golden(**({"b": answer} if answer else {}))
+    with audiobooker.skipped_pages() as skipped:
+        _listing_of(site)
+    assert skipped == []
+
+
+def test_skipped_pages_holds_for_a_listing_read_in_a_worker_thread():
+    urls, site = _golden(b=503)
+
+    async def sync():
+        with audiobooker.skipped_pages() as skipped:
+            await asyncio.to_thread(_listing_of, site)
+        return skipped
+
+    assert asyncio.run(sync()) == [urls[1]]
+
+
+def test_two_listings_at_the_same_time_do_not_mix_their_skipped_pages():
+    urls, broken = _golden(b=503)
+    _, whole = _golden()
+
+    async def sync(site):
+        with audiobooker.skipped_pages() as skipped:
+            await asyncio.to_thread(_listing_of, site)
+        return skipped
+
+    async def both():
+        return await asyncio.gather(sync(broken), sync(whole))
+
+    assert asyncio.run(both()) == [[urls[1]], []]
+
+
+def test_skipped_pages_around_an_index_build_sees_the_pages_too(tmp_path):
+    urls, site = _golden(b=503)
+    with BookIndex(tmp_path / "index.db") as index, audiobooker.skipped_pages() as skipped:
+        index.build(sources=[GoldenAudioBooks(session=site)], progress=False)
+    assert skipped == [urls[1]]
+
+
+def test_skipped_pages_sees_the_pages_of_a_search_over_the_sources():
+    urls, site = _golden(b=503)
+    with audiobooker.skipped_pages() as skipped:
+        books = list(search_by_title("king", sources=[GoldenAudioBooks(session=site)]))
+    assert len(books) == 2 and skipped == [urls[1]]
