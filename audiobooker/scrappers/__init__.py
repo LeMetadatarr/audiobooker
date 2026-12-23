@@ -104,14 +104,22 @@ _SKIPPED: contextvars.ContextVar = contextvars.ContextVar("audiobooker_skipped",
 
 
 @contextlib.contextmanager
-def _skipped_pages():
-    """The addresses of the book pages that a listing skips inside the block."""
+def skipped_pages():
+    """The addresses of the book pages that a listing skips inside the block.
+
+    The listing is complete when it ends without an error and the list is empty.
+    A thread sees the block only with a copy of the context, as
+    ``asyncio.to_thread`` makes it.
+    """
+    outer = _SKIPPED.get()
     pages: list = []
     token = _SKIPPED.set(pages)
     try:
         yield pages
     finally:
         _SKIPPED.reset(token)
+        if outer is not None:
+            outer.extend(pages)
 
 
 class _NoHit(ScrappingError):

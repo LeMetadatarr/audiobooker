@@ -209,7 +209,8 @@ quickstart to advanced index usage.
 
 A failed request raises `ScrappingError`. `source.search()` gives the hits that
 it can read. One failed book page is skipped with a warning; it raises when
-nothing came out or when another part failed. `audiobooker.search()` raises only when all
+nothing came out or when another part failed. `skipped_pages()` tells which pages are
+missing ([Errors](docs/sources.md#errors)). `audiobooker.search()` raises only when all
 sources fail. When only some fail, it logs each failed source, also one with no
 hits, and gives the books of the others. See [Search](docs/search.md#failed-sources).
 

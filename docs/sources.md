@@ -32,6 +32,23 @@ It raises `ScrappingError` for them only when it gives no book: a search with no
 hit and a filtered listing without one raise, because a skipped page can be the
 hit.
 
+`skipped_pages()` gives the addresses of the pages that a listing skipped. Use it
+before you treat a missing book as removed:
+
+```python
+from audiobooker import skipped_pages
+from audiobooker.scrappers.darkerprojects import DarkerProjects
+
+with skipped_pages() as skipped:
+    books = list(DarkerProjects().iterate_popular())
+complete = not skipped
+```
+
+The listing is complete when it ends without an error and the list is empty. Read
+the listing inside the block. `asyncio.to_thread` and `audiobooker.search` keep
+the block. A thread that you start yourself, also in a `ThreadPoolExecutor`, sees
+it only through `contextvars.copy_context().run`; without it the list stays empty.
+
 A listing that reads several parts goes on when one of them fails: the title,
 author and tag searches, each LibriVox query, each results page query, genre
 page, section and sitemap. It yields every book of the parts that work, and then

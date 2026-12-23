@@ -17,6 +17,7 @@ from audiobooker.exceptions import (
     UnknownGenreException as UnknownGenreException,
     ParseErrorException as ParseErrorException,
 )
+from audiobooker.scrappers import skipped_pages as skipped_pages
 from audiobooker.search import (
     search as search,
     search_by_title as search_by_title,

@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Iterable, List, Optional
 
 from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor, AudiobookNarrator
-from audiobooker.scrappers import _skipped_pages
+from audiobooker.scrappers import skipped_pages
 from audiobooker.utils import score_book
 
 LOG = logging.getLogger(__name__)
@@ -273,7 +273,7 @@ class BookIndex:
             try:
                 stale = {row[0] for row in self._con.execute(
                     "SELECT id FROM books WHERE source = ?", (name,))}
-                with _skipped_pages() as skipped:
+                with skipped_pages() as skipped:
                     for book in source.iterate_all():
                         stale.discard(self._upsert(book))
                         count += 1
@@ -317,7 +317,7 @@ class BookIndex:
             t0 = time.monotonic()
             new_ids = []
             try:
-                with _skipped_pages() as skipped:
+                with skipped_pages() as skipped:
                     for book in source.iterate_all():
                         row_id = self._upsert_if_new(book)
                         if row_id is not None:
