@@ -83,8 +83,10 @@ def _send(session, url: str, kwargs: dict):
             raise error
     if "verify" in kwargs:
         raise error
-    LOG.warning("the certificate of %s is not accepted, asking again without the check",
-                urlsplit(url).hostname)
+    # an SSLError is a refused certificate, or also a cut handshake; no query in the log
+    LOG.warning("the TLS connection to %s failed (%s: %s), asking again without the "
+                "certificate check", urlsplit(url).hostname, type(error).__name__,
+                re.sub(r"\?[^\s'\"()]*", "?...", str(error)))
     return session.get(url, verify=False, **kwargs)
 
 
@@ -228,34 +230,31 @@ def score_book(query: str, book, method: str = "search") -> float:
     return sum(scores[f] * w for f, w in weights.items()) / total_weight
 
 
-def _download_sitemap(url: str) -> bytes:
-    """The downloader of ``sitemapparser``, with a time limit."""
-    headers = {"Content-Type": "application/xml;charset=utf-8"}
-    return requests.get(url, headers=headers, timeout=30).content
-
-
-def iter_sitemap_urls(url: str):
+def iter_sitemap_urls(url: str, timeout: float = 30):
     """Yield every leaf URL from a sitemap or sitemap index, recursively.
 
     Handles both <urlset> (plain sitemap) and <sitemapindex> transparently
     without logging noise. A sitemap that cannot be read raises
     :class:`ScrappingError`, after the URLs of the other sitemaps.
     """
-    from sitemapparser import SiteMapParser, site_map_parser
-    # SiteMapParser takes a URL only, and sends its request with no time limit
-    site_map_parser.download_uri_data = _download_sitemap
+    # SiteMapParser(url) sends its request with no time limit, so fetch here
+    from sitemapparser.data_helpers import data_to_element
+    from sitemapparser.sitemap_index import SitemapIndex
+    from sitemapparser.url_set import UrlSet
     failed = []
     try:  # the entries are parsed as they are read
-        sm = SiteMapParser(url)
-        if sm.has_urls():
-            for u in sm.get_urls():
-                yield str(u)
-        elif sm.has_sitemaps():
-            for child in sm.get_sitemaps():
+        response = requests.get(
+            url, headers={"Content-Type": "application/xml;charset=utf-8"}, timeout=timeout)
+        root = data_to_element(response.content)
+        if root.xpath("/*[local-name()='sitemapindex']"):
+            for child in SitemapIndex(root):
                 try:
-                    yield from iter_sitemap_urls(str(child.loc))
+                    yield from iter_sitemap_urls(str(child.loc), timeout)
                 except ScrappingError as exc:
                     failed.append(str(exc))
+        else:
+            for u in UrlSet(root):
+                yield str(u)
     except Exception as exc:
         failed.append(f"sitemap {url} could not be read: {exc}")
         raise ScrappingError("; ".join(failed)) from exc
