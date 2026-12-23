@@ -224,7 +224,9 @@ def index_build(ctx, sources):
               help="Source names (default: all + followed YouTube sources)")
 @click.pass_context
 def index_update(ctx, sources):
-    """Add new books without clearing existing records."""
+    """Add new books without clearing existing records.
+
+    With a skipped book page the exit code is 1."""
     db = ctx.obj["db"]
     src_list = _resolve_sources(sources) if sources else None
     idx = _open_index(db)
@@ -232,6 +234,9 @@ def index_update(ctx, sources):
     total = idx.update(sources=src_list)
     idx.close()
     click.echo(f"Done. {total} new books added.")
+    if idx.skipped_pages:
+        click.echo(f"{idx.skipped_pages} page(s) skipped.")
+        sys.exit(1)
 
 
 @cmd_index.command("stats")
