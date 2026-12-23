@@ -303,22 +303,27 @@ class BookIndex:
         When ``sources`` is ``None``, also includes any channels/playlists
         registered via ``follow()``.
 
+        ``skipped_pages`` then holds how many book pages the call skipped.
+
         Returns the number of new books inserted.
         """
         if sources is None:
             sources = _default_sources() + self._followed_as_sources()
         total = 0
+        self.skipped_pages = 0
         for source in sources:
             name = source.__class__.__name__
             count = 0
             t0 = time.monotonic()
             new_ids = []
             try:
-                for book in source.iterate_all():
-                    row_id = self._upsert_if_new(book)
-                    if row_id is not None:
-                        new_ids.append(row_id)
-                        count += 1
+                with _skipped_pages() as skipped:
+                    for book in source.iterate_all():
+                        row_id = self._upsert_if_new(book)
+                        if row_id is not None:
+                            new_ids.append(row_id)
+                            count += 1
+                self.skipped_pages += len(skipped)
                 self._fts_insert_ids(new_ids)
             except BaseException:
                 self._con.rollback()
@@ -857,6 +862,10 @@ def main():
         print("Updating index…")
         total = idx.update(sources=sources)
         print(f"Done. {total} new books added.")
+        if idx.skipped_pages:
+            print(f"{idx.skipped_pages} page(s) skipped.")
+            idx.close()
+            sys.exit(1)
 
     elif args.cmd == "follow":
         idx.follow(args.url, kind=args.kind, name=args.name,

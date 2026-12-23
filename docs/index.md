@@ -50,7 +50,8 @@ skips a book page logs a warning and keeps the records that it did not give
 again; the next build without a skipped page removes the books that are gone.
 Until then a book whose title or author changed stands twice. `index build` then
 ends with exit code 1.
-Use `update()` to only add new books.
+Use `update()` to only add new books. After a skipped book page,
+`index update` also ends with exit code 1.
 
 Build times (single-threaded, cold HTTP cache):
 
