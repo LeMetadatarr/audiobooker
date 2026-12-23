@@ -25,6 +25,8 @@ class AudioAnarchyAudioBook:
             self.tags = ["Anarchy"]
 
     def parse_page(self, soup=None, **request) -> AudioBook:
+        if soup is not None and request:
+            raise TypeError(f"parse_page() takes {list(request)} only without a page")
         soup = soup or get_soup(self.url, **request)  # timeout= and the like
         if not soup:
             return None

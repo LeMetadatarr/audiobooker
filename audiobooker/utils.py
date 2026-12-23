@@ -96,10 +96,8 @@ def _send(session, url: str, kwargs: dict):
     return session.get(url, verify=False, **kwargs)
 
 
-def _needs_time_limit(session) -> bool:
-    """Whether the session has no time limit of its own and its ``get`` takes one."""
-    if getattr(session, "timeout", None) is not None:
-        return False
+def _takes_time_limit(session) -> bool:
+    """Whether the ``get`` of the session takes ``timeout``."""
     parameters = inspect.signature(session.get).parameters.values()
     return any(p.name == "timeout" or p.kind is p.VAR_KEYWORD for p in parameters)
 
@@ -113,8 +111,10 @@ def get_html(url, **kwargs):
     """
     from audiobooker.scrappers import AudioBookSource
     session = AudioBookSource.session
-    if _needs_time_limit(session):
-        kwargs.setdefault("timeout", 30)
+    if _takes_time_limit(session):
+        # sent with the request: requests never reads Session.timeout
+        own = getattr(session, "timeout", None)
+        kwargs.setdefault("timeout", 30 if own is None else own)
     try:
         resp = _send(session, url, kwargs)
         if resp.status_code in (404, 410):
