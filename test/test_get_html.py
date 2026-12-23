@@ -8,18 +8,23 @@ import requests
 from urllib3.exceptions import ReadTimeoutError
 
 from audiobooker import utils
+from audiobooker.exceptions import ScrappingError
 from audiobooker.scrappers import AudioBookSource
 
 URL = "https://books.example/a?q=1"
 
 
 class Reply:
+    status_code = 200
     text = "<html>"
     content = (b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                b"<url><loc>http://x/a</loc></url></urlset>")
 
     def __init__(self):
         self.raw = type("Raw", (), {})()
+
+    def raise_for_status(self):
+        pass
 
 
 class Session:
@@ -91,7 +96,8 @@ def test_another_failure_is_asked_again_with_the_check(monkeypatch, caplog, erro
     assert utils.get_html(URL) == "<html>"
     assert session.calls == [{"timeout": 30}, {"timeout": 30}]
     session = use(monkeypatch, error)
-    assert utils.get_html(URL) is None
+    with pytest.raises(ScrappingError):
+        utils.get_html(URL)
     assert session.calls == [{"timeout": 30}, {"timeout": 30}]
 
 
@@ -104,14 +110,16 @@ def test_a_certificate_error_at_the_second_try(monkeypatch):
 
 def test_no_third_try_without_the_check(monkeypatch):
     session = use(monkeypatch, requests.exceptions.SSLError("x"))
-    assert utils.get_html(URL) is None
+    with pytest.raises(ScrappingError):
+        utils.get_html(URL)
     assert [call.get("verify") for call in session.calls] == [None, False]
 
 
 @pytest.mark.parametrize("verify", [True, False, "/a/ca.pem"])
 def test_a_caller_with_its_own_verify(monkeypatch, verify):
     session = use(monkeypatch, requests.exceptions.SSLError("x"))
-    assert utils.get_html(URL, verify=verify) is None
+    with pytest.raises(ScrappingError):
+        utils.get_html(URL, verify=verify)
     assert session.calls == [{"timeout": 30, "verify": verify}]
     session = use(monkeypatch, requests.ConnectionError("reset"), Reply())
     assert utils.get_html(URL, verify=verify) == "<html>"
@@ -124,7 +132,8 @@ def test_a_caller_with_its_own_verify(monkeypatch, verify):
 ], ids=["read", "connect", "curl", "old-curl", "body"])
 def test_a_time_limit_gets_no_second_try(monkeypatch, error):
     session = use(monkeypatch, error)
-    assert utils.get_html(URL) is None
+    with pytest.raises(ScrappingError):
+        utils.get_html(URL)
     assert len(session.calls) == 1
 
 
@@ -148,7 +157,8 @@ def test_a_silent_server_is_asked_once(monkeypatch, start):
     threading.Thread(target=serve, daemon=True).start()
     try:
         url = "http://127.0.0.1:%d/" % server.getsockname()[1]
-        assert utils.get_html(url, timeout=1) is None
+        with pytest.raises(ScrappingError):
+            utils.get_html(url, timeout=1)
         assert len(kept) == 1
     finally:
         server.close()
