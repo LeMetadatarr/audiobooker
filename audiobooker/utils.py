@@ -204,7 +204,8 @@ def iter_sitemap_urls(url: str):
                 except ScrappingError as exc:
                     failed.append(str(exc))
     except Exception as exc:
-        raise ScrappingError(f"sitemap {url} could not be read: {exc}") from exc
+        failed.append(f"sitemap {url} could not be read: {exc}")
+        raise ScrappingError("; ".join(failed)) from exc
     if failed:
         raise ScrappingError("; ".join(failed))
 

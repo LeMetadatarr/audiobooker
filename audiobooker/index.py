@@ -38,6 +38,7 @@ CLI
 import json
 import logging
 import sqlite3
+import sys
 import time
 from pathlib import Path
 from typing import Iterable, List, Optional
@@ -252,7 +253,8 @@ class BookIndex:
         """Replace the records of the given sources with what they list.
 
         A source that raises keeps its records. A source that skips a book page
-        keeps the records that it did not give again.
+        keeps the records that it did not give again. ``skipped_pages`` then
+        holds how many pages the call skipped.
 
         Rebuilds the FTS index after each source completes.
 
@@ -261,6 +263,7 @@ class BookIndex:
         if sources is None:
             sources = _default_sources()
         total = 0
+        self.skipped_pages = 0
         for source in sources:
             name = source.__class__.__name__
             count = 0
@@ -276,6 +279,7 @@ class BookIndex:
                         count += 1
                         if progress and count % 50 == 0:
                             print(f"  {name}: {count} books…", end="\r", flush=True)
+                self.skipped_pages += len(skipped)
                 if skipped:
                     LOG.warning("%s: %d page(s) skipped, so no old record is removed",
                                 name, len(skipped))
@@ -843,6 +847,10 @@ def main():
         print("Building index…")
         total = idx.build(sources=sources)
         print(f"Done. {total} books indexed.")
+        if idx.skipped_pages:
+            print(f"{idx.skipped_pages} page(s) skipped: old records are kept.")
+            idx.close()
+            sys.exit(1)
 
     elif args.cmd == "update":
         sources = _resolve_sources(args.sources) if args.sources else None

@@ -48,6 +48,8 @@ idx.build(sources=[Librivox()])    # specific sources only
 rebuilds the FTS index. A source that fails keeps its records. A source that
 skips a book page logs a warning and keeps the records that it did not give
 again; the next build without a skipped page removes the books that are gone.
+Until then a book whose title or author changed stands twice. `index build` then
+ends with exit code 1.
 Use `update()` to only add new books.
 
 Build times (single-threaded, cold HTTP cache):

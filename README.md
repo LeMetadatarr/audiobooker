@@ -208,7 +208,8 @@ quickstart to advanced index usage.
 ## Error handling
 
 A failed request raises `ScrappingError`. `source.search()` gives the hits that
-it can read, then raises one error. `audiobooker.search()` raises only when all
+it can read. One failed book page is skipped with a warning; it raises when
+nothing came out or when another part failed. `audiobooker.search()` raises only when all
 sources fail. When only some fail, it logs each failed source, also one with no
 hits, and gives the books of the others. See [Search](docs/search.md#failed-sources).
 
