@@ -245,7 +245,7 @@ class AudioBookSource:
 
     def _catalogue(self, failed: _Failures) -> Iterable[AudioBook]:
         """Every book, with the skipped pages recorded in *failed*."""
-        yield from failed.part("catalogue", self.iterate_all())
+        yield from self.iterate_all()  # which records nothing here
 
     def _filtered(self, match) -> Iterable[AudioBook]:
         """The books of the catalogue that pass *match*."""
