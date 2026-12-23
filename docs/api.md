@@ -151,12 +151,28 @@ See [scoring.md](scoring.md).
 ### iter_sitemap_urls
 
 ```python
-iter_sitemap_urls(url: str) -> Iterable[str]
+iter_sitemap_urls(url: str, timeout: float = 30) -> Iterable[str]
 ```
 
 Recursively walks a sitemap or sitemap index and yields every leaf URL.
 Handles both `<urlset>` and `<sitemapindex>` transparently. A sitemap that
 cannot be read raises `ScrappingError`, after the URLs of the other sitemaps.
+A request stops when the site sends nothing for `timeout` seconds.
+
+### get_html
+
+```python
+audiobooker.utils.get_html(url: str, **kwargs) -> str | None
+```
+
+Returns the text of a page, or `None` for HTTP 404 or 410. Another failure
+raises `ScrappingError`. `timeout` sets the time limit. Without it the limit of
+the session applies, and 30 seconds when the session has none. `parse_page()`
+without a page takes `timeout` too. With `requests`, a
+request stops when the site sends nothing for that time. With a `curl_cffi`
+session, it is the limit of the whole request. After an `SSLError` the request is
+sent again without the certificate check, with a warning, unless the call gives
+`verify`.
 
 ### check_url_availability
 
