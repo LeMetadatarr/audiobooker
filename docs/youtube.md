@@ -5,7 +5,7 @@ YouTube channel and playlist sources are optional and require `tutubo`:
 ```bash
 uv pip install --prerelease=allow audiobooker[youtube]
 # or
-uv pip install --prerelease=allow "tutubo>=4.4.0a1"
+uv pip install --prerelease=allow "tutubo>=4.11.0a1"
 ```
 
 When installed, `TheCybrarian` and `HorrorBabble` are automatically added to
@@ -110,7 +110,7 @@ All standard `AudioBookSource` methods are supported:
 
 `iterate_all()` reads the videos of the channel through `tutubo.Channel.videos`,
 one page after the other, as far as the caller reads. It needs
-`tutubo>=4.4.0a1`.
+`tutubo>=4.11.0a1`.
 
 A listing that fails raises `audiobooker.exceptions.ScrappingError`, with the
 original error as its cause. A listing with no video that has a title raises it

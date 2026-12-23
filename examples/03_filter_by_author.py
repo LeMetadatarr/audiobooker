@@ -1,6 +1,6 @@
 """03 — Author search with score display and language filter.
 
-Requires: pip install audiobooker
+Requires: uv pip install --prerelease=allow audiobooker
 Run:      python examples/03_filter_by_author.py
 """
 from audiobooker import search_by_author

@@ -1,6 +1,6 @@
 """YouTube channel/playlist scraper (optional dependency: tutubo).
 
-Usage requires `pip install audiobooker[youtube]` or `pip install tutubo`.
+Usage requires `uv pip install --prerelease=allow 'audiobooker[youtube]'` or `uv pip install --prerelease=allow tutubo`.
 """
 import logging
 import re
@@ -27,7 +27,7 @@ def _require_tutubo():
     if not _TUTUBO_AVAILABLE:
         raise ImportError(
             "tutubo is required for YouTube sources. "
-            "Install it with: pip install tutubo"
+            "Install it with: uv pip install --prerelease=allow 'audiobooker[youtube]'"
         )
 
 

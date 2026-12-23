@@ -1,6 +1,6 @@
 """08 — YouTube audiobook sources (TheCybrarian, HorrorBabble, custom channel).
 
-Requires: pip install audiobooker[youtube]
+Requires: uv pip install --prerelease=allow 'audiobooker[youtube]'
 Run:      python examples/08_youtube_audiobooks.py
 """
 try:
@@ -9,7 +9,7 @@ try:
     )
     from audiobooker.base import BookAuthor
 except ImportError:
-    print("youtube dependencies not installed. Run: pip install audiobooker[youtube]")
+    print("youtube dependencies not installed. Run: uv pip install --prerelease=allow 'audiobooker[youtube]'")
     raise SystemExit(1)
 
 # Pre-configured channels

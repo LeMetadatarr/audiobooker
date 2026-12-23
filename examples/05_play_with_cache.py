@@ -3,7 +3,7 @@
 Uses the system default audio player: xdg-open (Linux), open (macOS),
 start (Windows).
 
-Requires: pip install audiobooker
+Requires: uv pip install --prerelease=allow audiobooker
 Run:      python examples/05_play_with_cache.py
 """
 from audiobooker.scrappers.librivox import Librivox

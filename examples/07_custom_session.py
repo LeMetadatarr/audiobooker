@@ -3,10 +3,10 @@
 Two patterns:
   A. Inject any requests-compatible session per scraper instance.
   B. Use AUDIOBOOKER_TRANSPORT=curl_cffi + default_session() to get the
-     stealth backend automatically (requires pip install audiobooker[stealth]).
+     stealth backend automatically (requires uv pip install --prerelease=allow 'audiobooker[stealth]').
 
-Requires: pip install audiobooker
-          pip install audiobooker[stealth]  # for pattern B
+Requires: uv pip install --prerelease=allow audiobooker
+          uv pip install --prerelease=allow 'audiobooker[stealth]'  # for pattern B
 Run:      python examples/07_custom_session.py
 """
 import os

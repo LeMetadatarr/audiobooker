@@ -3,7 +3,7 @@
 Shows the full field coverage: Work, credits, chapters, external_ids,
 codec/bitrate, license.
 
-Requires: pip install audiobooker mediavocab
+Requires: uv pip install --prerelease=allow audiobooker mediavocab
 Run:      python examples/06_convert_to_mediavocab.py
 """
 from audiobooker import audiobook_to_release

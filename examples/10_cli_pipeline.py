@@ -8,7 +8,7 @@ Demonstrates how to drive audiobooker from Python as a scripted pipeline:
 
 Can be run directly or called from a shell script.
 
-Requires: pip install audiobooker
+Requires: uv pip install --prerelease=allow audiobooker
 Run:      python examples/10_cli_pipeline.py "The Time Machine"
           python examples/10_cli_pipeline.py "Lovecraft" --author --stream 0
 """
