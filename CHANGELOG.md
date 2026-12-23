@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.1a1](https://github.com/LeMetadatarr/audiobooker/tree/1.1.1a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.1.0a1...1.1.1a1)
+
+**Merged pull requests:**
+
+- fix: time limit for a direct get\_html call, unverified retry only after a certificate error [\#64](https://github.com/LeMetadatarr/audiobooker/pull/64) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.1.0a1](https://github.com/LeMetadatarr/audiobooker/tree/1.1.0a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.0.2a1...1.1.0a1)
