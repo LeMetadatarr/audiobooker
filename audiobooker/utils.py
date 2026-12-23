@@ -1,7 +1,9 @@
 import logging
 import random
 import re
+from urllib.parse import urlsplit
 
+import requests
 from bs4 import BeautifulSoup
 
 from audiobooker.exceptions import ScrappingError
@@ -45,14 +47,55 @@ def random_user_agent():
     return random.choice(USER_AGENTS)
 
 
-def get_html(url, **kwargs):
-    from audiobooker.scrappers import AudioBookSource
-    session = AudioBookSource.session
+def _is_time_limit(error: Exception) -> bool:
+    """A time limit of requests or curl_cffi, by name: curl_cffi is optional."""
+    if any(kind.__name__ in ("Timeout", "TimeoutError") for kind in type(error).__mro__):
+        return True
+    # requests: the body stalled. curl_cffi before 0.10: the code of libcurl
+    return (bool(error.args) and type(error.args[0]).__name__ == "ReadTimeoutError"
+            or getattr(error, "code", None) == 28)
+
+
+def _is_certificate_error(error: Exception) -> bool:
+    """As :func:`_is_time_limit`: the SSLError of either library."""
+    return (any(kind.__name__ == "SSLError" for kind in type(error).__mro__)
+            or getattr(error, "code", None) in (35, 51, 60))
+
+
+def _send(session, url: str, kwargs: dict):
+    """The reply to ``GET url``. A failure other than a time limit gets a second
+    try. After a certificate error that try leaves the check out, unless the
+    caller gave ``verify``."""
     try:
+        return session.get(url, **kwargs)
+    except Exception as exc:
+        error = exc
+    if not _is_certificate_error(error):
+        if _is_time_limit(error):
+            raise error
         try:
-            resp = session.get(url, **kwargs)
-        except Exception:
-            resp = session.get(url, verify=False, **kwargs)
+            return session.get(url, **kwargs)
+        except Exception as exc:
+            error = exc
+        if not _is_certificate_error(error):
+            raise error
+    if "verify" in kwargs:
+        raise error
+    LOG.warning("the certificate of %s is not accepted, asking again without the check",
+                urlsplit(url).hostname)
+    return session.get(url, verify=False, **kwargs)
+
+
+def get_html(url, **kwargs):
+    """The text of *url*, or ``None`` for a page that is gone (404 or 410). Any
+    other failure raises :class:`ScrappingError`.
+
+    The time limit is 30 seconds unless ``timeout`` says otherwise.
+    """
+    from audiobooker.scrappers import AudioBookSource
+    kwargs.setdefault("timeout", 30)
+    try:
+        resp = _send(AudioBookSource.session, url, kwargs)
         if resp.status_code in (404, 410):
             return None
         resp.raise_for_status()
@@ -183,6 +226,12 @@ def score_book(query: str, book, method: str = "search") -> float:
     return sum(scores[f] * w for f, w in weights.items()) / total_weight
 
 
+def _download_sitemap(url: str) -> bytes:
+    """The downloader of ``sitemapparser``, with a time limit."""
+    headers = {"Content-Type": "application/xml;charset=utf-8"}
+    return requests.get(url, headers=headers, timeout=30).content
+
+
 def iter_sitemap_urls(url: str):
     """Yield every leaf URL from a sitemap or sitemap index, recursively.
 
@@ -190,7 +239,9 @@ def iter_sitemap_urls(url: str):
     without logging noise. A sitemap that cannot be read raises
     :class:`ScrappingError`, after the URLs of the other sitemaps.
     """
-    from sitemapparser import SiteMapParser
+    from sitemapparser import SiteMapParser, site_map_parser
+    # SiteMapParser takes a URL only, and sends its request with no time limit
+    site_map_parser.download_uri_data = _download_sitemap
     failed = []
     try:  # the entries are parsed as they are read
         sm = SiteMapParser(url)

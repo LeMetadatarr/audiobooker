@@ -157,6 +157,7 @@ iter_sitemap_urls(url: str) -> Iterable[str]
 Recursively walks a sitemap or sitemap index and yields every leaf URL.
 Handles both `<urlset>` and `<sitemapindex>` transparently. A sitemap that
 cannot be read raises `ScrappingError`, after the URLs of the other sitemaps.
+Each request has a time limit of 30 seconds.
 
 ### check_url_availability
 

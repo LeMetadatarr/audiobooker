@@ -2,6 +2,8 @@
 import unittest
 from unittest.mock import patch, MagicMock
 
+import requests
+
 from audiobooker.base import AudioBook, BookAuthor, AudiobookNarrator
 from audiobooker.exceptions import ScrappingError
 from audiobooker.utils import (
@@ -28,7 +30,7 @@ class TestGetHtml(unittest.TestCase):
         ok = MagicMock()
         ok.text = "<html2>"
         with patch.object(AudioBookSource.session, "get",
-                          side_effect=[Exception("ssl"), ok]):
+                          side_effect=[requests.exceptions.SSLError("expired"), ok]):
             self.assertEqual(get_html("http://x"), "<html2>")
 
     def test_raises_on_total_failure(self):
