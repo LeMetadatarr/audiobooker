@@ -22,7 +22,7 @@ installed.
 
 ```bash
 # Install the extra first
-uv pip install --prerelease=allow audiobooker[stealth]
+uv pip install --prerelease=allow "audiobooker[stealth]"
 
 # Enable for the process
 AUDIOBOOKER_TRANSPORT=curl_cffi python myscript.py
