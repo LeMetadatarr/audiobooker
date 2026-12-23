@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch, MagicMock
 
 from audiobooker.base import AudioBook, BookAuthor, AudiobookNarrator
+from audiobooker.exceptions import ScrappingError
 from audiobooker.utils import (
     check_url_availability, get_html, get_soup, iter_sitemap_urls,
     random_user_agent, score_book, USER_AGENTS,
@@ -30,10 +31,24 @@ class TestGetHtml(unittest.TestCase):
                           side_effect=[Exception("ssl"), ok]):
             self.assertEqual(get_html("http://x"), "<html2>")
 
-    def test_returns_none_on_total_failure(self):
+    def test_raises_on_total_failure(self):
         from audiobooker.scrappers import AudioBookSource
         with patch.object(AudioBookSource.session, "get",
                           side_effect=Exception("nope")):
+            with self.assertRaisesRegex(ScrappingError, "http://x"):
+                get_html("http://x")
+
+    def test_raises_on_an_error_status(self):
+        from audiobooker.scrappers import AudioBookSource
+        with patch.object(AudioBookSource.session, "get") as g:
+            g.return_value = MagicMock(status_code=503, text="busy")
+            with self.assertRaisesRegex(ScrappingError, "503"):
+                get_html("http://x")
+
+    def test_returns_none_for_a_page_that_is_gone(self):
+        from audiobooker.scrappers import AudioBookSource
+        with patch.object(AudioBookSource.session, "get") as g:
+            g.return_value = MagicMock(status_code=404, text="gone")
             self.assertIsNone(get_html("http://x"))
 
     def test_get_soup_returns_none_on_failure(self):
@@ -68,11 +83,28 @@ class TestCheckUrlAvailability(unittest.TestCase):
 
 
 class TestIterSitemapUrls(unittest.TestCase):
-    def test_handles_parser_failure(self):
+    def test_parser_failure_raises(self):
         with patch("sitemapparser.SiteMapParser",
                    side_effect=Exception("bad")):
-            # Should yield nothing without raising
-            self.assertEqual(list(iter_sitemap_urls("http://x/sitemap.xml")), [])
+            with self.assertRaisesRegex(ScrappingError, "sitemap.xml"):
+                list(iter_sitemap_urls("http://x/sitemap.xml"))
+
+    def test_a_failed_sitemap_of_the_index_raises_after_the_others(self):
+        index = MagicMock()
+        index.has_urls.return_value = False
+        index.has_sitemaps.return_value = True
+        index.get_sitemaps.return_value = [MagicMock(loc="http://x/bad.xml"),
+                                           MagicMock(loc="http://x/good.xml")]
+        good = MagicMock()
+        good.has_urls.return_value = True
+        good.get_urls.return_value = ["http://x/page"]
+        got = []
+        with patch("sitemapparser.SiteMapParser",
+                   side_effect=[index, Exception("bad"), good]):
+            with self.assertRaisesRegex(ScrappingError, "bad.xml"):
+                for url in iter_sitemap_urls("http://x/index.xml"):
+                    got.append(url)
+        self.assertEqual(got, ["http://x/page"])
 
     def test_yields_urls(self):
         sm = MagicMock()
