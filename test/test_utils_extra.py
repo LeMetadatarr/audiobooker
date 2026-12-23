@@ -126,6 +126,25 @@ class TestIterSitemapUrls(unittest.TestCase):
                     got.append(url)
         self.assertEqual(got, ["http://x/page"])
 
+    def test_the_sitemaps_before_a_malformed_entry_of_the_index_are_read(self):
+        def entries():
+            yield MagicMock(loc="http://x/good.xml")
+            raise ValueError("does not match a url")
+
+        index = MagicMock()
+        index.has_urls.return_value = False
+        index.has_sitemaps.return_value = True
+        index.get_sitemaps.return_value = entries()
+        good = MagicMock()
+        good.has_urls.return_value = True
+        good.get_urls.return_value = ["http://x/page"]
+        got = []
+        with patch("sitemapparser.SiteMapParser", side_effect=[index, good]):
+            with self.assertRaisesRegex(ScrappingError, "index.xml"):
+                for url in iter_sitemap_urls("http://x/index.xml"):
+                    got.append(url)
+        self.assertEqual(got, ["http://x/page"])
+
     def test_yields_urls(self):
         sm = MagicMock()
         sm.has_urls.return_value = True

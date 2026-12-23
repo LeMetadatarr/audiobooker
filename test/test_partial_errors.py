@@ -10,6 +10,7 @@ import pytest
 from audiobooker.search import search_by_title
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
+from audiobooker.index import BookIndex
 from audiobooker.scrappers import AudioBookSource, librivox, youtube
 from audiobooker.scrappers.audioanarchy import AudioAnarchy
 from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
@@ -330,3 +331,32 @@ def test_a_filtered_listing_without_a_hit_raises_for_a_failed_page(method, arg):
     urls, site = _golden(b=503)
     got, error = _books(GoldenAudioBooks, site, method, arg)
     assert got == [] and urls[1] in str(error)
+
+
+def _rebuild(index, cls, site):
+    with patch.object(AudioBookSource, "session", site):
+        index.build(sources=[cls()], progress=False)
+    return sorted(book.title for book in index.iterate_all())
+
+
+def test_a_rebuild_with_a_failed_page_keeps_the_old_records(tmp_path, caplog):
+    urls, site = _golden()
+    with BookIndex(tmp_path / "index.db") as index:
+        books = _rebuild(index, GoldenAudioBooks, site)
+        assert books == ["King a", "King b", "King c"]
+        site.pages[urls[1]] = 503
+        assert _rebuild(index, GoldenAudioBooks, site) == books
+        assert "1 page(s) skipped" in caplog.text
+        site.pages[urls[1]] = 404  # gone: it leaves at a clean build
+        assert _rebuild(index, GoldenAudioBooks, site) == ["King a", "King c"]
+
+
+def test_a_rebuild_of_loyalbooks_with_a_failed_feed_keeps_the_old_records(tmp_path):
+    urls = [f"http://www.loyalbooks.com/book/emma-{n}" for n in range(3)]
+    site = Loyal({u.split("/")[-1]: f"Emma {u[-1]}" for u in urls})
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)
+    with BookIndex(tmp_path / "index.db") as index:
+        books = _rebuild(index, LoyalBooks, site)
+        assert len(books) == 3
+        site.pages[f"{urls[1]}/feed"] = 503
+        assert _rebuild(index, LoyalBooks, site) == books
