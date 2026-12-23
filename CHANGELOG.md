@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.2a1](https://github.com/LeMetadatarr/audiobooker/tree/1.1.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.1.1a1...1.1.2a1)
+
+**Merged pull requests:**
+
+- fix: tell the user to install with uv and the prerelease flag [\#67](https://github.com/LeMetadatarr/audiobooker/pull/67) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- docs: activate the environment in the install blocks [\#66](https://github.com/LeMetadatarr/audiobooker/pull/66) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.1.1a1](https://github.com/LeMetadatarr/audiobooker/tree/1.1.1a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.1.0a1...1.1.1a1)
