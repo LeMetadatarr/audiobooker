@@ -86,6 +86,7 @@ def test_a_certificate_error_is_asked_again_without_the_check(monkeypatch, caplo
     assert session.calls == [{"timeout": 30}, {"timeout": 30, "verify": False}]
     line, = [r.getMessage() for r in caplog.records]
     assert "books.example" in line and "q=1" not in line
+    assert type(error).__name__ in line and str(error).split("?")[0] in line
 
 
 @pytest.mark.parametrize("error", [
@@ -176,3 +177,39 @@ def test_a_sitemap_is_read_with_a_time_limit(monkeypatch):
     monkeypatch.setattr(requests, "get", get)
     assert list(utils.iter_sitemap_urls("http://x/sitemap.xml")) == ["http://x/a"]
     assert sent == [30]
+
+
+def test_the_warning_keeps_the_cause_and_not_the_query(monkeypatch, caplog):
+    error = requests.exceptions.SSLError(
+        "Max retries exceeded with url: /a?q=1 (Caused by SSLError('handshake cut'))")
+    use(monkeypatch, error, Reply())
+    with caplog.at_level(logging.WARNING, logger="audiobooker"):
+        utils.get_html(URL)
+    assert "handshake cut" in caplog.text and "q=1" not in caplog.text
+
+
+def test_a_sitemap_takes_a_time_limit_and_passes_it_on(monkeypatch):
+    index = Reply()
+    index.content = (b'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                     b"<sitemap><loc>http://x/child.xml</loc></sitemap></sitemapindex>")
+    replies, sent = [index, Reply()], []
+
+    def get(url, **kwargs):
+        sent.append(kwargs.get("timeout"))
+        return replies.pop(0)
+
+    monkeypatch.setattr(requests, "get", get)
+    assert list(utils.iter_sitemap_urls("http://x/index.xml", timeout=5)) == ["http://x/a"]
+    assert sent == [5, 5]
+
+
+def test_another_downloader_of_the_sitemap_library_stays(monkeypatch):
+    from sitemapparser import site_map_parser
+
+    def own(url):
+        raise AssertionError("the library downloader of another caller")
+
+    monkeypatch.setattr(site_map_parser, "download_uri_data", own)
+    monkeypatch.setattr(requests, "get", lambda url, **kwargs: Reply())
+    assert list(utils.iter_sitemap_urls("http://x/sitemap.xml")) == ["http://x/a"]
+    assert site_map_parser.download_uri_data is own
