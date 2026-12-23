@@ -224,7 +224,7 @@ TLS handshake and blocks plain `requests`. Install the optional
 which impersonates a real browser's TLS fingerprint:
 
 ```bash
-uv pip install --prerelease=allow audiobooker[stealth]
+uv pip install --prerelease=allow "audiobooker[stealth]"
 ```
 
 Then set `AUDIOBOOKER_TRANSPORT=curl_cffi` in the environment and call

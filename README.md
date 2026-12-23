@@ -13,9 +13,9 @@ source .venv/bin/activate
 uv pip install --prerelease=allow audiobooker
 
 # Optional extras
-uv pip install --prerelease=allow audiobooker[youtube]   # YouTube channel/playlist sources (tutubo)
-uv pip install --prerelease=allow audiobooker[stealth]   # curl_cffi TLS-fingerprint transport
-uv pip install --prerelease=allow audiobooker[test]      # pytest + vcrpy (dev only)
+uv pip install --prerelease=allow "audiobooker[youtube]"   # YouTube channel/playlist sources (tutubo)
+uv pip install --prerelease=allow "audiobooker[stealth]"   # curl_cffi TLS-fingerprint transport
+uv pip install --prerelease=allow "audiobooker[test]"      # pytest + vcrpy (dev only)
 ```
 
 ## Quick start
@@ -114,7 +114,7 @@ the scraper instance — this is not automatic, you must pass it explicitly.
 
 **Stealth backend**, for sites that fingerprint the TLS handshake:
 ```bash
-uv pip install --prerelease=allow audiobooker[stealth]
+uv pip install --prerelease=allow "audiobooker[stealth]"
 ```
 ```python
 import os

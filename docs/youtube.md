@@ -3,7 +3,7 @@
 YouTube channel and playlist sources are optional and require `tutubo`:
 
 ```bash
-uv pip install --prerelease=allow audiobooker[youtube]
+uv pip install --prerelease=allow "audiobooker[youtube]"
 # or
 uv pip install --prerelease=allow "tutubo>=4.11.0a1"
 ```
