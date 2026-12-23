@@ -386,3 +386,31 @@ def test_index_build_with_a_skipped_page_saves_and_exits_1(entry, tmp_path, caps
     assert code == 1 and "1 page(s) skipped" in out
     with BookIndex(db) as index:
         assert sorted(b.title for b in index.iterate_all()) == ["King a", "King c"]
+
+
+@pytest.mark.parametrize("entry", ["click", "module"])
+def test_index_update_with_a_skipped_page_saves_all_and_exits_1(entry, tmp_path, capsys):
+    class Other:
+        def iterate_all(self):
+            yield AudioBook(title="Other", streams=["a"])
+
+    urls, site = _golden(b=503)
+    db = str(tmp_path / "index.db")
+    found = [GoldenAudioBooks(), Other()]
+    with patch.object(AudioBookSource, "session", site):
+        if entry == "click":
+            with patch("audiobooker.cli._resolve_sources", return_value=found):
+                result = CliRunner().invoke(cli, ["index", "--db", db, "update", "-s", "golden"])
+            code, out = result.exit_code, result.output
+        else:
+            with patch("audiobooker.index._resolve_sources", return_value=found), \
+                    patch("sys.argv", ["index", "--db", db, "update", "--sources", "golden"]):
+                code = 0
+                try:
+                    index_main()
+                except SystemExit as exc:
+                    code = exc.code
+            out = capsys.readouterr().out
+    assert code == 1 and "1 page(s) skipped" in out
+    with BookIndex(db) as index:
+        assert sorted(b.title for b in index.iterate_all()) == ["King a", "King c", "Other"]
