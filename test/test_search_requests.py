@@ -376,7 +376,7 @@ def test_audio_anarchy_reads_each_page_once_for_a_search():
     assert sorted(site.asked) == sorted([AA, f"{AA}/radio/", f"{AA}/radio/one.html"] + urls)
 
 
-@pytest.mark.parametrize("url", [AA, f"{AA}/radio/", f"{AA}/emma.html"])
+@pytest.mark.parametrize("url", [AA, f"{AA}/radio/"])
 @pytest.mark.parametrize("answer", [CHALLENGE, 503], ids=["challenge", "503"])
 def test_an_audio_anarchy_page_that_fails_raises(url, answer):
     _, site = _anarchy(**{url: answer})
@@ -434,12 +434,13 @@ def test_loyalbooks_finds_a_book_again_by_its_title(slug):
 
 @pytest.mark.parametrize("answer", [CHALLENGE, 503], ids=["challenge", "503"])
 def test_a_loyalbooks_feed_or_sitemap_that_fails_raises(answer):
-    feed = f"http://www.loyalbooks.com/book/dracula-by-bram-stoker/feed"
-    for url in (feed, f"{LOYAL}/sitemap.xml"):
-        site = Loyal()
-        site.pages[url] = answer
-        with pytest.raises(ScrappingError):
-            _run(LoyalBooks, site, "search", "dracula")
+    site = Loyal()
+    site.pages[f"{LOYAL}/sitemap.xml"] = answer
+    with pytest.raises(ScrappingError):
+        _run(LoyalBooks, site, "search", "dracula")
+    site = Loyal()
+    site.pages["http://www.loyalbooks.com/book/dracula-by-bram-stoker/feed"] = answer
+    assert len(_run(LoyalBooks, site, "search", "dracula")) == 3
 
 
 def test_loyalbooks_popular_reads_each_feed_once():
@@ -558,11 +559,10 @@ def test_loyalbooks_leaves_no_request_running_when_the_caller_stops():
     assert site.running == 0
 
 
-def test_a_feed_that_fails_in_a_later_batch_raises():
+def test_a_feed_that_fails_in_a_later_batch_costs_that_book_only():
     site = Slow(12)
     site.pages[f"{site.urls[9]}/feed"] = 503
-    with pytest.raises(ScrappingError):
-        _run(LoyalBooks, site, "search", "emma")
+    assert len(_run(LoyalBooks, site, "search", "emma")) == 11
 
 
 def test_loyalbooks_reads_every_short_address_when_no_book_is_a_hit():

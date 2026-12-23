@@ -204,7 +204,9 @@ def cmd_index(ctx, db):
               help="Source names (default: all web sources)")
 @click.pass_context
 def index_build(ctx, sources):
-    """Clear and rebuild the index for the given sources."""
+    """Rebuild the index for the given sources.
+
+    With a skipped book page the old records stay, and the exit code is 1."""
     db = ctx.obj["db"]
     src_list = _resolve_sources(sources) if sources else None
     idx = _open_index(db)
@@ -212,6 +214,9 @@ def index_build(ctx, sources):
     total = idx.build(sources=src_list)
     idx.close()
     click.echo(f"Done. {total} books indexed.")
+    if idx.skipped_pages:
+        click.echo(f"{idx.skipped_pages} page(s) skipped: old records are kept.")
+        sys.exit(1)
 
 
 @cmd_index.command("update")

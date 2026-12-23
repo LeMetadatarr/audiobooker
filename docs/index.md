@@ -44,8 +44,13 @@ idx.build()                        # iterate_all() on all 7 web sources
 idx.build(sources=[Librivox()])    # specific sources only
 ```
 
-`build()` clears and repopulates records for the given sources, then
-rebuilds the FTS index. Use `update()` to only add new books.
+`build()` replaces the records of the given sources with what they list, then
+rebuilds the FTS index. A source that fails keeps its records. A source that
+skips a book page logs a warning and keeps the records that it did not give
+again; the next build without a skipped page removes the books that are gone.
+Until then a book whose title or author changed stands twice. `index build` then
+ends with exit code 1.
+Use `update()` to only add new books.
 
 Build times (single-threaded, cold HTTP cache):
 

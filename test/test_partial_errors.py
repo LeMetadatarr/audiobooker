@@ -6,10 +6,14 @@ import threading
 from unittest.mock import patch
 
 import pytest
+from click.testing import CliRunner
 
 from audiobooker.search import search_by_title
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
+from audiobooker.cli import cli
+from audiobooker.index import BookIndex
+from audiobooker.index import main as index_main
 from audiobooker.scrappers import AudioBookSource, librivox, youtube
 from audiobooker.scrappers.audioanarchy import AudioAnarchy
 from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
@@ -82,11 +86,12 @@ def _golden(**answers):
 
 
 @pytest.mark.parametrize("method, args", [("search", ["king"]), ("search_by_title", ["king"]), ("iterate_all", [])])
-def test_a_failed_book_page_costs_that_book_only(method, args):
+def test_a_failed_book_page_costs_that_book_only(method, args, caplog):
     urls, site = _golden(b=503)
     got, error = _books(GoldenAudioBooks, site, method, *args)
     assert [b.title for b in got] == ["King a", "King c"]
-    assert urls[1] in str(error)
+    assert error is None
+    assert urls[1] in caplog.text and "1 of 3 book pages failed" in caplog.text
     assert site.asked.count(urls[1]) == 1
 
 
@@ -115,14 +120,14 @@ def test_a_dead_site_is_given_up_after_ten_pages_in_a_row():
     assert got == [] and error and len(site.asked) == 11
 
 
-def test_a_failed_loyalbooks_feed_costs_that_book_only():
+def test_a_failed_loyalbooks_feed_costs_that_book_only(caplog):
     urls = [f"http://www.loyalbooks.com/book/emma-{n}" for n in range(6)]
     site = Loyal({u.split("/")[-1]: f"Emma {u[-1]}" for u in urls})
     site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)
     site.pages[f"{urls[1]}/feed"] = 503
     got, error = _books(LoyalBooks, site, "search", "emma")
     assert [b.title for b in got] == ["Emma 0", "Emma 2", "Emma 3", "Emma 4", "Emma 5"]
-    assert f"{urls[1]}/feed" in str(error)
+    assert error is None and urls[1] in caplog.text and "1 of 6 book pages failed" in caplog.text
 
 
 def test_a_failed_genre_page_leaves_the_other_genres():
@@ -135,11 +140,25 @@ def test_a_failed_genre_page_leaves_the_other_genres():
 
 
 @pytest.mark.parametrize("part", ["section", "book page"])
-def test_a_failed_audio_anarchy_page_leaves_the_others(part):
+def test_a_failed_audio_anarchy_page_leaves_the_others(part, caplog):
     failed = AA if part == "section" else _anarchy()[0][0]
     urls, site = _anarchy(**{failed: 503})
     got, error = _books(AudioAnarchy, site, "search", "anarchy")
-    assert len(got) == (1 if part == "section" else len(urls)) and failed in str(error)
+    assert len(got) == (1 if part == "section" else len(urls))
+    assert failed in (str(error) if part == "section" else caplog.text)
+    assert (error is None) == (part != "section")
+
+
+def test_a_source_whose_book_pages_all_fail_raises():
+    urls, site = _golden(a=503, b=503, c=503)
+    got, error = _books(GoldenAudioBooks, site, "iterate_all")
+    assert got == [] and all(url in str(error) for url in urls)
+
+
+def test_a_list_of_a_search_keeps_the_books_beside_a_bad_page():
+    urls, site = _golden(b=503)
+    with patch.object(AudioBookSource, "session", site):
+        assert [b.title for b in list(GoldenAudioBooks().search("king"))] == ["King a", "King c"]
 
 
 def test_youtube_gives_the_held_back_hits_before_it_raises():
@@ -266,3 +285,104 @@ def test_two_channels_are_named_apart(caplog):
 def test_two_sources_of_one_class_are_named_apart():
     with pytest.raises(ScrappingError, match="_Broken #1.*_Broken #2"):
         list(search_by_title("Emma", sources=[_Broken(), _Broken()]))
+
+
+@pytest.mark.parametrize("method", ["search", "search_by_title"])
+def test_a_search_whose_only_hit_is_a_failed_page_raises(method):
+    urls, site = _golden()
+    bad = f"{GOLDEN}/dracula/"
+    site.pages[bad] = 503
+    site.pages[f"{GOLDEN}/?s=dracula"] = _listing({bad: "Dracula"})
+    site.pages[SITEMAPS["golden"]] = _urlset([bad, *urls])
+    got, error = _books(GoldenAudioBooks, site, method, "dracula")
+    assert got == [] and bad in str(error)
+
+
+def test_a_search_by_tag_over_the_catalogue_raises_without_a_hit():
+    urls, site = _golden(b=503)
+    got, error = _books(GoldenAudioBooks, site, "search_by_tag", "qzxqzx")
+    assert got == [] and urls[1] in str(error)
+
+
+def test_an_audio_anarchy_search_without_a_hit_raises_for_a_failed_page():
+    failed = _anarchy()[0][0]
+    urls, site = _anarchy(**{failed: 503})
+    got, error = _books(AudioAnarchy, site, "search", "qzxqzxqzx")
+    assert got == [] and failed in str(error)
+
+
+class _Shelf(AudioBookSource):
+    """One book, and one page that fails: the searches of the base class."""
+
+    iterate_popular = search_by_narrator = lambda self, *args: iter([])
+
+    def _catalogue(self, failed):
+        failed.ok(True)
+        yield AudioBook(title="Emma", streams=["a"])
+        failed.skip("http://x/bad", ScrappingError("503"))
+
+
+@pytest.mark.parametrize("query, titles", [("Emma", ["Emma"]), ("qzxqzx", [])])
+def test_the_base_search_raises_only_without_a_hit(query, titles):
+    got, error = _drain(_Shelf().search(query))
+    assert [b.title for b in got] == titles
+    assert (error is None) == bool(titles)
+
+
+@pytest.mark.parametrize("method, arg", [("iterate_by_author", "qzxqzx"), ("iterate_by_tag", "qzxqzx")])
+def test_a_filtered_listing_without_a_hit_raises_for_a_failed_page(method, arg):
+    urls, site = _golden(b=503)
+    got, error = _books(GoldenAudioBooks, site, method, arg)
+    assert got == [] and urls[1] in str(error)
+
+
+def _rebuild(index, cls, site):
+    with patch.object(AudioBookSource, "session", site):
+        index.build(sources=[cls()], progress=False)
+    return sorted(book.title for book in index.iterate_all())
+
+
+def test_a_rebuild_with_a_failed_page_keeps_the_old_records(tmp_path, caplog):
+    urls, site = _golden()
+    with BookIndex(tmp_path / "index.db") as index:
+        books = _rebuild(index, GoldenAudioBooks, site)
+        assert books == ["King a", "King b", "King c"]
+        site.pages[urls[1]] = 503
+        assert _rebuild(index, GoldenAudioBooks, site) == books
+        assert "1 page(s) skipped" in caplog.text
+        site.pages[urls[1]] = 404  # gone: it leaves at a clean build
+        assert _rebuild(index, GoldenAudioBooks, site) == ["King a", "King c"]
+
+
+def test_a_rebuild_of_loyalbooks_with_a_failed_feed_keeps_the_old_records(tmp_path):
+    urls = [f"http://www.loyalbooks.com/book/emma-{n}" for n in range(3)]
+    site = Loyal({u.split("/")[-1]: f"Emma {u[-1]}" for u in urls})
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)
+    with BookIndex(tmp_path / "index.db") as index:
+        books = _rebuild(index, LoyalBooks, site)
+        assert len(books) == 3
+        site.pages[f"{urls[1]}/feed"] = 503
+        assert _rebuild(index, LoyalBooks, site) == books
+
+
+@pytest.mark.parametrize("entry", ["click", "module"])
+def test_index_build_with_a_skipped_page_saves_and_exits_1(entry, tmp_path, capsys):
+    urls, site = _golden(b=503)
+    db = str(tmp_path / "index.db")
+    with patch.object(AudioBookSource, "session", site):
+        if entry == "click":
+            with patch("audiobooker.cli._resolve_sources", return_value=[GoldenAudioBooks()]):
+                result = CliRunner().invoke(cli, ["index", "--db", db, "build", "-s", "golden"])
+            code, out = result.exit_code, result.output
+        else:
+            with patch("audiobooker.index._resolve_sources", return_value=[GoldenAudioBooks()]), \
+                    patch("sys.argv", ["index", "--db", db, "build", "--sources", "golden"]):
+                code = 0
+                try:
+                    index_main()
+                except SystemExit as exc:
+                    code = exc.code
+            out = capsys.readouterr().out
+    assert code == 1 and "1 page(s) skipped" in out
+    with BookIndex(db) as index:
+        assert sorted(b.title for b in index.iterate_all()) == ["King a", "King c"]

@@ -1,5 +1,8 @@
 import abc
+import contextlib
+import contextvars
 import html
+import logging
 import re
 import unicodedata
 from typing import Iterable, Optional
@@ -10,6 +13,8 @@ from audiobooker.base import AudioBook
 from audiobooker.exceptions import ScrappingError
 from audiobooker.utils import fuzzy_match, random_user_agent
 
+
+LOG = logging.getLogger(__name__)
 
 # Module-level default session preserves the historical class-level
 # attribute behaviour: callers that touch ``AudioBookSource.session``
@@ -95,42 +100,87 @@ class _GaveUp(ScrappingError):
     """Too many parts failed in a row to go on."""
 
 
+_SKIPPED: contextvars.ContextVar = contextvars.ContextVar("audiobooker_skipped", default=None)
+
+
+@contextlib.contextmanager
+def _skipped_pages():
+    """The addresses of the book pages that a listing skips inside the block."""
+    pages: list = []
+    token = _SKIPPED.set(pages)
+    try:
+        yield pages
+    finally:
+        _SKIPPED.reset(token)
+
+
+class _NoHit(ScrappingError):
+    """Book pages were skipped, and nothing that was asked for came out."""
+
+
 class _Failures:
-    """The parts of a listing that failed. The other parts still give their
-    books, and :meth:`raise_if_any` then says what is missing."""
+    """What failed in a listing. The rest still gives its books. A part that
+    failed makes :meth:`raise_if_any` raise. One book page is skipped with a
+    warning, and raises only when the listing or the search gave no book."""
 
     #: parts that fail one after the other before the listing stops
     LIMIT = 10
 
     def __init__(self):
-        self.errors, self.row = [], 0
+        self.errors, self.skipped, self.row, self.found = [], [], 0, False
+        self.read = 0  # book pages that answered
 
-    def ok(self):
-        self.row = 0
+    def ok(self, found: bool = False):
+        """A book page answered; *found* when it held a book."""
+        self.row, self.read = 0, self.read + 1
+        self.found = self.found or found
+
+    def skip(self, url: str, exc: ScrappingError):
+        """Skip the book page at *url*."""
+        LOG.warning("book page skipped: %s: %s", url, exc)
+        self.skipped.append((url, exc))
+        if _SKIPPED.get() is not None:
+            _SKIPPED.get().append(url)
+        self._count()
 
     def add(self, name: str, exc: ScrappingError):
         if all(exc is not old for _, old in self.errors):
             self.errors.append((name, exc))
+        self._count()
+
+    def _count(self):
         self.row += 1
         if self.row >= self.LIMIT:
             self.raise_if_any(_GaveUp)
 
     def part(self, name: str, books: Iterable) -> Iterable:
         """Yield *books*; record their failure instead of raising it."""
-        before = len(self.errors)
+        before = len(self.errors) + len(self.skipped)
         try:
             yield from books
-            if len(self.errors) == before:
-                self.ok()
-        except _GaveUp:
+            if len(self.errors) + len(self.skipped) == before:
+                self.row = 0
+        except (_GaveUp, _NoHit):
             raise
         except ScrappingError as exc:
             self.add(name, exc)
 
-    def raise_if_any(self, error=ScrappingError):
-        if self.errors:
-            named = "; ".join(f"{name}: {exc}" for name, exc in self.errors[:3])
-            raise error(f"incomplete, {len(self.errors)} part(s) failed: {named}") from self.errors[0][1]
+    def raise_if_any(self, error=ScrappingError, found=None):
+        """*found* says whether a search gave a hit; a listing gives each book
+        that it reads."""
+        found = self.found if found is None else found
+        if error is ScrappingError and found and not self.errors:
+            if self.skipped:
+                LOG.warning("%d of %d book pages failed and were skipped: %s",
+                            len(self.skipped), self.read + len(self.skipped),
+                            ", ".join(url for url, _ in self.skipped))
+            return
+        failed = self.errors + self.skipped
+        if failed:
+            named = "; ".join(f"{name}: {exc}" for name, exc in failed[:3])
+            if error is ScrappingError and not self.errors:
+                error = _NoHit
+            raise error(f"incomplete, {len(failed)} part(s) failed: {named}") from failed[0][1]
 
 
 class AudioBookSource:
@@ -196,22 +246,42 @@ class AudioBookSource:
         others are still given, and then :class:`ScrappingError` is raised."""
         if not query.strip():
             return
-        seen, failed = set(), _Failures()
+        seen, failed, no_hit = set(), _Failures(), None
         for found in (self.search_by_title, self.search_by_author, self.search_by_tag):
-            for b in failed.part(found.__name__, found(query)):
-                # not id(b): Python gives the id of a dropped book to the next one
-                key = _book_key(b)
-                if key not in seen:
-                    seen.add(key)
-                    yield b
+            try:
+                for b in failed.part(found.__name__, found(query)):
+                    # not id(b): Python gives the id of a dropped book to the next one
+                    key = _book_key(b)
+                    if key not in seen:
+                        seen.add(key)
+                        yield b
+            except _NoHit as exc:  # another of the three can have a hit
+                no_hit = exc
         failed.raise_if_any()
+        if no_hit and not seen:
+            raise no_hit
+
+    def _catalogue(self, failed: _Failures) -> Iterable[AudioBook]:
+        """Every book, with the skipped pages recorded in *failed*."""
+        yield from self.iterate_all()  # which records nothing here
+
+    def _filtered(self, match) -> Iterable[AudioBook]:
+        """The books of the catalogue that pass *match*."""
+        failed, hit = _Failures(), False
+        for b in self._catalogue(failed):
+            if match(b):
+                hit = True
+                yield self._tag(b)
+        failed.raise_if_any(found=hit)
 
     def search_by_narrator(self, query) -> Iterable[AudioBook]:
-        for b in self.iterate_all():
-            if b.narrator:
-                full = f"{b.narrator.first_name} {b.narrator.last_name}".strip()
-                if fuzzy_match(query, full) or fuzzy_match(query, b.narrator.last_name):
-                    yield self._tag(b)
+        def match(b):
+            if not b.narrator:
+                return False
+            full = f"{b.narrator.first_name} {b.narrator.last_name}".strip()
+            return fuzzy_match(query, full) or fuzzy_match(query, b.narrator.last_name)
+
+        yield from self._filtered(match)
 
     def _by_author(self, query, book: AudioBook) -> bool:
         # the last word of the query, typically the surname, must match
@@ -223,19 +293,13 @@ class AudioBookSource:
         return False
 
     def search_by_author(self, query) -> Iterable[AudioBook]:
-        for b in self.iterate_all():
-            if self._by_author(query, b):
-                yield self._tag(b)
+        yield from self._filtered(lambda b: self._by_author(query, b))
 
     def search_by_title(self, query) -> Iterable[AudioBook]:
-        for b in self.iterate_all():
-            if fuzzy_match(query, b.title):
-                yield self._tag(b)
+        yield from self._filtered(lambda b: fuzzy_match(query, b.title))
 
     def search_by_tag(self, query) -> Iterable[AudioBook]:
-        for b in self.iterate_all():
-            if any(fuzzy_match(query, t) for t in b.tags):
-                yield self._tag(b)
+        yield from self._filtered(lambda b: any(fuzzy_match(query, t) for t in b.tags))
 
     @abc.abstractmethod
     def iterate_all(self) -> Iterable[AudioBook]:
@@ -245,13 +309,7 @@ class AudioBookSource:
         return self.iterate_all()
 
     def iterate_by_author(self, author) -> Iterable[AudioBook]:
-        for b in self.iterate_all():
-            for a in b.authors:
-                if fuzzy_match(author, a.last_name):
-                    yield self._tag(b)
-                    break
+        yield from self._filtered(lambda b: any(fuzzy_match(author, a.last_name) for a in b.authors))
 
     def iterate_by_tag(self, tag) -> Iterable[AudioBook]:
-        for b in self.iterate_all():
-            if tag in b.tags:
-                yield self._tag(b)
+        yield from self._filtered(lambda b: tag in b.tags)
