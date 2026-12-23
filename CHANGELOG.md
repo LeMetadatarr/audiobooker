@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.2a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.1a1...0.10.2a1)
+
+**Merged pull requests:**
+
+- fix: keep the hits of a search when one request fails [\#49](https://github.com/LeMetadatarr/audiobooker/pull/49) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.10.1a1](https://github.com/LeMetadatarr/audiobooker/tree/0.10.1a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/0.10.0a1...0.10.1a1)
