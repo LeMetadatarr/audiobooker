@@ -18,10 +18,13 @@ from audiobooker.index import BookIndex
 from audiobooker.index import main as index_main
 from audiobooker.scrappers import AudioBookSource, librivox, youtube
 from audiobooker.scrappers.audioanarchy import AudioAnarchy
+from audiobooker.scrappers.darkerprojects import DarkerProjects
 from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
+from audiobooker.scrappers.hpaudiotales import HPTalesAudioBooks
 from audiobooker.scrappers.librivox import Librivox
 from audiobooker.scrappers.loyalbooks import LoyalBooks, from_rss
-from test_search_requests import (AA, GOLDEN, LOYAL, SITEMAPS, Loyal, Site, _anarchy, _book, _listing, _urlset)
+from test_search_requests import (AA, DARKER, GOLDEN, HP, LOYAL, SITEMAPS, Loyal, Site,
+                                  _anarchy, _book, _listing, _urlset)
 
 
 def _drain(books):
@@ -475,3 +478,72 @@ def test_skipped_pages_sees_the_pages_of_a_search_over_the_sources():
     with audiobooker.skipped_pages() as skipped:
         books = list(search_by_title("king", sources=[GoldenAudioBooks(session=site)]))
     assert len(books) == 2 and skipped == [urls[1]]
+
+
+@pytest.mark.parametrize("sitemap, titles", [
+    ("<urlset></urlset>", []),
+    (_urlset([f"{GOLDEN}/a/", f"{GOLDEN}/b/"])[:-len("</url></urlset>")], ["King a", "King b"]),
+])
+def test_a_listing_raises_after_an_empty_or_a_cut_sitemap(sitemap, titles):
+    _, site = _golden()
+    site.pages[SITEMAPS["golden"]] = sitemap
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_all())
+    assert [b.title for b in got] == titles
+    assert "sitemap" in str(error)
+
+
+def test_an_empty_sitemap_in_an_index_is_no_failure():
+    urls, site = _golden()
+    site.pages[SITEMAPS["golden"]] = (
+        f"<sitemapindex><loc>{GOLDEN}/none.xml</loc><loc>{GOLDEN}/post.xml</loc></sitemapindex>")
+    site.pages[f"{GOLDEN}/none.xml"] = "<urlset></urlset>"
+    site.pages[f"{GOLDEN}/post.xml"] = _urlset(urls)
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_all())
+    assert len(got) == 3 and error is None
+
+
+@pytest.mark.parametrize("cls, home", [(GoldenAudioBooks, GOLDEN), (DarkerProjects, DARKER), (HPTalesAudioBooks, HP)])
+def test_a_front_page_without_a_book_raises(cls, home):
+    site = Site({home: '<html><body class="home"><a href="/about">About</a></body></html>'})
+    got, error = _drain(cls(session=site).iterate_popular())
+    assert got == [] and error is not None
+
+
+def test_a_post_cut_before_its_audio_is_a_skipped_page():
+    urls, site = _golden()
+    site.pages[urls[1]] = _book(urls[1], "King b").split("<audio>")[0]
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == [urls[1]]
+
+
+def test_a_whole_post_without_audio_is_no_book():
+    urls, site = _golden()
+    head, tail = _book(urls[1], "King b").split("<audio>")
+    site.pages[urls[1]] = head + tail.split("</audio>")[1].split('<div class="audioigniter')[0] + "</body></html>"
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == []
+
+
+LOYAL_FEED = "<rss><channel><title>Emma by Jane Austen</title>"
+
+
+@pytest.mark.parametrize("feed, missing", [(LOYAL_FEED, 1), (LOYAL_FEED + "</channel></rss>", 0)])
+def test_a_feed_cut_before_its_first_entry_is_a_skipped_page(feed, missing):
+    urls = [f"{LOYAL}/book/emma-{n}" for n in range(2)]
+    site = Loyal()
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)
+    site.pages[f"{urls[0]}/feed"] = feed
+    with audiobooker.skipped_pages() as skipped:
+        assert len(list(LoyalBooks(session=site).iterate_all())) == 1
+    assert skipped == [urls[0]][:missing]
+
+
+@pytest.mark.parametrize("method, args", [("iterate_all", []), ("search", ["emma"])])
+def test_a_cut_sitemap_of_loyalbooks_raises_after_its_books(method, args):
+    urls = [f"{LOYAL}/book/emma-{n}" for n in range(2)]
+    site = Loyal()
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)[:-len("</urlset>")]
+    got, error = _drain(getattr(LoyalBooks(session=site), method)(*args))
+    assert len(got) == 2 and "sitemap" in str(error)
