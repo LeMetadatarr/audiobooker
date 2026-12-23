@@ -9,7 +9,7 @@ description = "Audiobook scraper — search and stream from Librivox, LoyalBooks
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "jarbasAI", email = "jarbasai@mailfence.com" }]
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 dependencies = [
     "requests",
     "bs4",
