@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0a1](https://github.com/LeMetadatarr/audiobooker/tree/1.1.0a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.0.2a1...1.1.0a1)
+
+**Merged pull requests:**
+
+- feat: skipped\_pages\(\) tells a caller which book pages a listing left out [\#60](https://github.com/LeMetadatarr/audiobooker/pull/60) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.2a1](https://github.com/LeMetadatarr/audiobooker/tree/1.0.2a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/audiobooker/compare/1.0.1a1...1.0.2a1)
