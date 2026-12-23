@@ -41,7 +41,7 @@ for book in search("Lovecraft", max_per_source=5, timeout=30):
 | `DarkerProjects` | darkerprojects.com | ~244 episodes | linear scan |
 | `HPTalesAudioBooks` | hpaudiotales.com | ~20 books | linear scan |
 
-**YouTube** (`pip install audiobooker[youtube]`):
+**YouTube** (`uv pip install --prerelease=allow "audiobooker[youtube]"`):
 
 | Source | Channel | Content |
 |---|---|---|

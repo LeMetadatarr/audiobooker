@@ -1,6 +1,6 @@
 """02 — Unified parallel search across all sources.
 
-Requires: pip install audiobooker
+Requires: uv pip install --prerelease=allow audiobooker
 Run:      python examples/02_search_all_sources.py
 """
 from audiobooker import search

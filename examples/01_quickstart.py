@@ -1,6 +1,6 @@
 """01 — Quickstart: search LibriVox for one book.
 
-Requires: pip install audiobooker
+Requires: uv pip install --prerelease=allow audiobooker
 Run:      python examples/01_quickstart.py
 """
 from audiobooker.scrappers.librivox import Librivox

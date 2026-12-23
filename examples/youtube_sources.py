@@ -1,6 +1,6 @@
 """YouTube channel and playlist sources via audiobooker.
 
-Requires: pip install audiobooker[youtube]
+Requires: uv pip install --prerelease=allow 'audiobooker[youtube]'
 
 Demonstrates:
   - YoutubeChannelSource  — iterate and search a YouTube channel

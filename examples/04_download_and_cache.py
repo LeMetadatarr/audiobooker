@@ -2,7 +2,7 @@
 
 Cache layout: ~/.cache/audiobooker/<book_hash>/<index>_<filename>
 
-Requires: pip install audiobooker
+Requires: uv pip install --prerelease=allow audiobooker
 Run:      python examples/04_download_and_cache.py
 """
 from audiobooker.scrappers.librivox import Librivox

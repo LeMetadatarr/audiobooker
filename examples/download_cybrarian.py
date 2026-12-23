@@ -14,7 +14,7 @@ Run:
   python examples/download_cybrarian.py --indexed     # build index first, then download
 
 Requirements:
-  pip install audiobooker[youtube]
+  uv pip install --prerelease=allow 'audiobooker[youtube]'
 """
 
 import argparse

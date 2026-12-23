@@ -3,7 +3,7 @@
 Builds a small index from AudioAnarchy (fast, ~11 books) then demonstrates
 all search methods, IndexedSource drop-in, and YouTube follow.
 
-Requires: pip install audiobooker
+Requires: uv pip install --prerelease=allow audiobooker
 Run:      python examples/09_advanced_index.py
 """
 from audiobooker.index import BookIndex, IndexedSource

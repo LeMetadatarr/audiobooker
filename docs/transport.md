@@ -9,8 +9,8 @@ explicit injection, every scraper uses the shared class-level
 
 | Backend | Chosen when | Package |
 |---|---|---|
-| `curl_cffi.requests.Session` | `AUDIOBOOKER_TRANSPORT=curl_cffi` + package importable | `pip install audiobooker[stealth]` |
-| `unblock_requests.CloudflareSession` | `unblock_requests` importable | `pip install audiobooker[stealth]` |
+| `curl_cffi.requests.Session` | `AUDIOBOOKER_TRANSPORT=curl_cffi` + package importable | `uv pip install --prerelease=allow "audiobooker[stealth]"` |
+| `unblock_requests.CloudflareSession` | `unblock_requests` importable | `uv pip install --prerelease=allow "audiobooker[stealth]"` |
 | `requests.Session` | fallback | `requests` (always installed) |
 
 `curl_cffi` impersonates a real browser TLS fingerprint. `unblock_requests`
