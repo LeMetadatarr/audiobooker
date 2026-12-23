@@ -51,6 +51,7 @@ class WordPressSource(AudioBookSource):
         soup = BeautifulSoup(resp.text, "html.parser")
         if not (soup.body and kinds & set(soup.body.get("class", []))):
             raise ScrappingError(f"{url} did not give the expected page, maybe a bot challenge")
+        soup.is_cut = "</html>" not in resp.text.lower()
         return soup
 
     def _book(self, url: str) -> Optional[AudioBook]:
@@ -63,7 +64,9 @@ class WordPressSource(AudioBookSource):
             return None
         try:
             book = self.read_book(url, soup)
-        except ParseErrorException:
+        except ParseErrorException as exc:
+            if soup.is_cut:
+                raise ScrappingError(f"the page {url} is cut") from exc
             return None
         except Exception as exc:
             raise ScrappingError(f"could not read the book at {url}: {exc}") from exc
@@ -71,6 +74,8 @@ class WordPressSource(AudioBookSource):
             if "single" in kinds:
                 raise ScrappingError(f"{url} lacks the parts of a post")
             return None
+        if not book.streams and soup.is_cut:
+            raise ScrappingError(f"the page {url} is cut")
         return self._tag(book) if book.streams else None
 
     def _books(self, urls: Iterable[str], read: Optional[dict] = None,
@@ -94,6 +99,8 @@ class WordPressSource(AudioBookSource):
                 if read[url]:
                     yield read[url]
         if own:
+            if not seen:
+                raise ScrappingError(f"{self.base_url} listed no page to read")
             failed.raise_if_any()
 
     def _urls(self) -> Iterable[str]:

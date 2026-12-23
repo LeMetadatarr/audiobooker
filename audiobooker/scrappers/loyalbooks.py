@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource, _Failures, _matches, _wanted, _words
+from audiobooker.scrappers import AudioBookSource, _check_sitemap, _Failures, _matches, _wanted, _words
 from audiobooker.utils import normalize_name, fuzzy_match, _wratio
 
 _BASE = "https://www.loyalbooks.com"
@@ -117,6 +117,8 @@ def from_rss(rss_url, source=None):
         streams.extend(ch_streams)
 
     if not chapters:
+        if b"</rss>" not in resp.content:
+            raise ScrappingError(f"the feed {rss_url} is cut")
         return
 
     yield AudioBook(
@@ -137,16 +139,20 @@ def from_rss(rss_url, source=None):
 class LoyalBooks(AudioBookSource):
 
     def _entries(self):
-        """``(url, title)`` of every book in the sitemap; many have no title there."""
+        """``(url, title)`` of every book in the sitemap; many have no title there.
+        A cut sitemap raises after its books."""
         resp = self._get(_SITEMAP)
         text = resp.text if resp is not None else ""
         if "<urlset" not in text:
             raise ScrappingError(f"{_SITEMAP} did not give a sitemap")
+        if "/book/" not in text:
+            raise ScrappingError(f"the sitemap {_SITEMAP} is empty")
         for entry in text.split("<url>")[1:]:
             url = re.search(r"<loc>(.*?)</loc>", entry)
             if url and "/book/" in url.group(1):
                 title = re.search(r"<image:title>(.*?)</image:title>", entry)
                 yield html.unescape(url.group(1)), html.unescape(title.group(1)) if title else ""
+        _check_sitemap(_SITEMAP, text)
 
     def _books(self, urls, failed=None):
         """The books of the feeds at *urls*, in their order. Up to
@@ -191,8 +197,8 @@ class LoyalBooks(AudioBookSource):
         nearest first."""
         if not _words(query):
             return
-        exact, near = [], []
-        for url, title in self._entries():
+        exact, near, failed = [], [], _Failures()
+        for url, title in failed.part(_SITEMAP, self._entries()):
             address = unquote(url.split("/")[-1]).replace("-", " ")
             if _is_hit(query, address, title):
                 exact.append(url)
@@ -201,7 +207,8 @@ class LoyalBooks(AudioBookSource):
             if score >= _NEAR:
                 near.append((score, url))
         near.sort(key=lambda hit: -hit[0])
-        yield from self._books(chain(exact, (url for _, url in near)))
+        yield from self._books(chain(exact, (url for _, url in near)), failed)
+        failed.raise_if_any()
 
     def search_by_narrator(self, query):
         return iter([])  # narrator info unavailable in RSS
@@ -238,7 +245,9 @@ class LoyalBooks(AudioBookSource):
         yield from self._books(self._linked(_BASE))
 
     def iterate_all(self):
-        yield from self._books(url for url, _ in self._entries())
+        failed = _Failures()
+        yield from self._books((url for url, _ in failed.part(_SITEMAP, self._entries())), failed)
+        failed.raise_if_any()
 
 
 if __name__ == "__main__":

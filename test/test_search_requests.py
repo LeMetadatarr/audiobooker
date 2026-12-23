@@ -212,7 +212,7 @@ def test_no_result_reads_the_search_and_then_each_listed_address_once(name):
 def test_the_site_is_asked_shorter_queries_without_a_leading_article():
     sent = ["zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz", "qqqq"]
     site = Site({f"{GOLDEN}/?s={q}": _fixture("golden_none") for q in sent})
-    site.pages[SITEMAPS["golden"]] = _urlset([])
+    site.pages[SITEMAPS["golden"]] = _urlset([GOLDEN])
     assert _run(GoldenAudioBooks, site, "search", "a zzzzzz of: qqqq") == []
     assert site.asked == [f"{GOLDEN}/?s={q}" for q in sent] + [SITEMAPS["golden"]]
 

@@ -126,7 +126,7 @@ class TestLoyalBooks(unittest.TestCase):
     def test_calc_runtime_invalid_returns_zero(self):
         self.assertEqual(calc_runtime({"itunes_duration": "abc"}), 0)
 
-    @patch.object(AudioBookSource, "_get", MagicMock())
+    @patch.object(AudioBookSource, "_get", MagicMock(return_value=MagicMock(content=b"<rss></rss>")))
     def test_from_rss_no_chapters(self):
         with patch("audiobooker.scrappers.loyalbooks.feedparser.parse",
                    return_value={"feed": {"title": "B"}, "entries": []}):
