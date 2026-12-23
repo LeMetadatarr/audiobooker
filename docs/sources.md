@@ -21,11 +21,24 @@ All methods return lazy iterables of `AudioBook`.
 
 ## Errors
 
-A page that fails raises `audiobooker.exceptions.ScrappingError`: a timeout, a
-connection error, an HTTP error, or an answer that is not the expected page,
-such as a bot challenge with status 200. The books that arrived before the error
-are already yielded. So a listing never leaves out a book without an error. A
-page that does not exist (HTTP 404 or 410) and a page without audio are no book.
+A request can fail by a timeout, a connection error, a cut answer, an HTTP
+error, or an answer that is not the expected page, such as a bot challenge with
+status 200. It raises `audiobooker.exceptions.ScrappingError`. A page that does
+not exist (HTTP 404 or 410) and a page without audio are no book, not a failure.
+
+A listing that reads several parts goes on when one of them fails: the title,
+author and tag searches, each LibriVox query, each results page query, book page,
+feed, genre page, section and sitemap. It yields every book of the parts that
+work, and then raises one `ScrappingError` that names the failed parts. A caller
+that takes only the first books sees no error. `list()` on the search raises, so
+read the iterator in a loop to keep the books that came first. After ten parts
+that fail one after the other, the listing stops with the same error. A part
+that works starts the count again.
+
+`audiobooker.search` does not raise while one source works. It returns the books
+and logs a warning that names each source that failed or did not finish in time.
+When all sources fail, it raises one `ScrappingError` that lists each source
+with its cause, after any books that arrived.
 
 ## Librivox
 

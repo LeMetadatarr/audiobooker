@@ -5,7 +5,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource
+from audiobooker.scrappers import AudioBookSource, _Failures
 from audiobooker.utils import get_soup, fuzzy_match
 
 _BASE = "https://www.audioanarchy.org"
@@ -60,7 +60,7 @@ class AudioAnarchy(AudioBookSource):
             raise ScrappingError(f"{url} did not give the expected page, maybe a bot challenge")
         return soup
 
-    def _section(self, section_url, tags):
+    def _section(self, section_url, tags, failed):
         soup = self._page(section_url)
         entries = soup.find_all("div", {"id": "album"}) if soup else []
         if not entries:
@@ -72,7 +72,12 @@ class AudioAnarchy(AudioBookSource):
             if not a:
                 continue
             url = urljoin(base, a["href"].lstrip("/"))
-            page = self._page(url)
+            try:
+                page = self._page(url)
+                failed.ok()
+            except ScrappingError as exc:
+                failed.add(url, exc)
+                continue
             if page:
                 yield AudioAnarchyAudioBook(
                     url=url,
@@ -81,10 +86,11 @@ class AudioAnarchy(AudioBookSource):
                 ).parse_page(page)
 
     def iterate_all(self):
-        for b in self._section(_BASE, ["Anarchy"]):
-            yield self._tag(b)
-        for b in self._section(_BASE + "/radio/", ["Anarchy", "Radio Drama"]):
-            yield self._tag(b)
+        failed = _Failures()
+        for url, tags in ((_BASE, ["Anarchy"]), (_BASE + "/radio/", ["Anarchy", "Radio Drama"])):
+            for b in failed.part(url, self._section(url, tags, failed)):
+                yield self._tag(b)
+        failed.raise_if_any()
 
     def search(self, query):
         # one pass: the base search reads every page once for each field

@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource, _matches, _wanted, _words
+from audiobooker.scrappers import AudioBookSource, _Failures, _matches, _wanted, _words
 from audiobooker.utils import normalize_name, fuzzy_match, _wratio
 
 _BASE = "https://www.loyalbooks.com"
@@ -148,26 +148,41 @@ class LoyalBooks(AudioBookSource):
                 title = re.search(r"<image:title>(.*?)</image:title>", entry)
                 yield html.unescape(url.group(1)), html.unescape(title.group(1)) if title else ""
 
-    def _books(self, urls):
+    def _books(self, urls, failed=None):
         """The books of the feeds at *urls*, in their order. Up to
-        :data:`_PARALLEL` feeds are read at a time, ahead of the caller."""
+        :data:`_PARALLEL` feeds are read at a time, ahead of the caller. A feed
+        that fails is recorded in *failed*; without *failed*, it raises after
+        the other books."""
+        own, failed = failed is None, failed or _Failures()
         pool = ThreadPoolExecutor(_PARALLEL)
         pending, seen = deque(), set()
+
+        def take():
+            url, feed = pending.popleft()
+            try:
+                books = feed.result()
+                failed.ok()
+            except ScrappingError as exc:
+                failed.add(url, exc)
+                return
+            for b in books:
+                yield self._tag(b)
+
         try:
             for url in urls:
                 if url in seen:
                     continue
                 seen.add(url)
-                pending.append(pool.submit(lambda feed: list(from_rss(feed, self)), url + "/feed"))
+                pending.append((url, pool.submit(lambda feed: list(from_rss(feed, self)), url + "/feed")))
                 if len(pending) == _PARALLEL:
-                    for b in pending.popleft().result():
-                        yield self._tag(b)
+                    yield from take()
             while pending:
-                for b in pending.popleft().result():
-                    yield self._tag(b)
+                yield from take()
         finally:
             # no request goes on after the search ends
             pool.shutdown(cancel_futures=True)
+        if own:
+            failed.raise_if_any()
 
     def search(self, query):
         """The site has no search of its own, so the sitemap is searched and only
@@ -198,12 +213,16 @@ class LoyalBooks(AudioBookSource):
         return self.search(query)
 
     def search_by_tag(self, query):
+        failed = _Failures()
+
         def urls():
             for genre in _GENRE_PATHS:
                 if fuzzy_match(query, genre.replace("_", " ")):
-                    yield from self._linked(f"{_BASE}/genre/{genre}")
+                    page = f"{_BASE}/genre/{genre}"
+                    yield from failed.part(page, self._linked(page))
 
-        yield from self._books(urls())
+        yield from self._books(urls(), failed)
+        failed.raise_if_any()
 
     def _linked(self, page):
         """The book addresses that *page* links to."""

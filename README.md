@@ -207,9 +207,10 @@ quickstart to advanced index usage.
 
 ## Error handling
 
-Network failures and malformed pages are swallowed per-item. A bad page never
-aborts an `iterate_all()` run. If a source site is down or has restructured its
-HTML, that scraper yields nothing without raising an error.
+A failed request raises `ScrappingError`. `source.search()` gives the hits that
+it can read, then raises one error. `audiobooker.search()` raises only when all
+sources fail. When only some fail, it logs each failed source, also one with no
+hits, and gives the books of the others. See [Search](docs/search.md#failed-sources).
 
 ## License
 

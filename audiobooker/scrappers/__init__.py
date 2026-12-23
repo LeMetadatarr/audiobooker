@@ -91,6 +91,48 @@ def _matches(query: str, text: str) -> bool:
     return bool(wanted) and all(has(n) for n in range(len(wanted)))
 
 
+class _GaveUp(ScrappingError):
+    """Too many parts failed in a row to go on."""
+
+
+class _Failures:
+    """The parts of a listing that failed. The other parts still give their
+    books, and :meth:`raise_if_any` then says what is missing."""
+
+    #: parts that fail one after the other before the listing stops
+    LIMIT = 10
+
+    def __init__(self):
+        self.errors, self.row = [], 0
+
+    def ok(self):
+        self.row = 0
+
+    def add(self, name: str, exc: ScrappingError):
+        if all(exc is not old for _, old in self.errors):
+            self.errors.append((name, exc))
+        self.row += 1
+        if self.row >= self.LIMIT:
+            self.raise_if_any(_GaveUp)
+
+    def part(self, name: str, books: Iterable) -> Iterable:
+        """Yield *books*; record their failure instead of raising it."""
+        before = len(self.errors)
+        try:
+            yield from books
+            if len(self.errors) == before:
+                self.ok()
+        except _GaveUp:
+            raise
+        except ScrappingError as exc:
+            self.add(name, exc)
+
+    def raise_if_any(self, error=ScrappingError):
+        if self.errors:
+            named = "; ".join(f"{name}: {exc}" for name, exc in self.errors[:3])
+            raise error(f"incomplete, {len(self.errors)} part(s) failed: {named}") from self.errors[0][1]
+
+
 class AudioBookSource:
     # Class-level default for backward compatibility — code that reads
     # ``AudioBookSource.session`` directly continues to work.
@@ -119,21 +161,29 @@ class AudioBookSource:
         return resp
 
     def _sitemap_urls(self, url: str) -> Iterable[str]:
-        """The page URLs of a sitemap or of a sitemap index."""
+        """The page URLs of a sitemap or of a sitemap index. A sitemap of the
+        index that fails raises after the URLs of the others."""
         resp = self._get(url)
         text = resp.text if resp is not None else ""
         if "<urlset" not in text and "<sitemapindex" not in text:
             raise ScrappingError(f"{url} did not give a sitemap")
+        failed = _Failures()
         for loc in re.findall(r"<loc>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</loc>", text):
             loc = html.unescape(loc)
             if "<sitemapindex" in text:
-                yield from self._sitemap_urls(loc)
+                yield from failed.part(loc, self._sitemap_urls(loc))
             else:
                 yield loc
+        failed.raise_if_any()
 
     @property
     def source_name(self) -> str:
         return self.__class__.__name__
+
+    @property
+    def instance_name(self) -> str:
+        """The name in a warning or error about this one source."""
+        return self.source_name
 
     def _tag(self, book: AudioBook) -> AudioBook:
         """Stamp the source field and return the book."""
@@ -142,16 +192,19 @@ class AudioBookSource:
         return book
 
     def search(self, query) -> Iterable[AudioBook]:
+        """The title, author and tag hits. When one of the three fails, the
+        others are still given, and then :class:`ScrappingError` is raised."""
         if not query.strip():
             return
-        seen = set()
+        seen, failed = set(), _Failures()
         for found in (self.search_by_title, self.search_by_author, self.search_by_tag):
-            for b in found(query):
+            for b in failed.part(found.__name__, found(query)):
                 # not id(b): Python gives the id of a dropped book to the next one
                 key = _book_key(b)
                 if key not in seen:
                     seen.add(key)
                     yield b
+        failed.raise_if_any()
 
     def search_by_narrator(self, query) -> Iterable[AudioBook]:
         for b in self.iterate_all():

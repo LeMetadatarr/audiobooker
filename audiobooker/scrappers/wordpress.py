@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook
 from audiobooker.exceptions import ParseErrorException, ScrappingError
-from audiobooker.scrappers import AudioBookSource, _book_key, _matches, _words
+from audiobooker.scrappers import AudioBookSource, _Failures, _book_key, _matches, _words
 from audiobooker.utils import fuzzy_match
 
 # the link to the older results: by rel, by the page number links, or by the
@@ -73,18 +73,28 @@ class WordPressSource(AudioBookSource):
             return None
         return self._tag(book) if book.streams else None
 
-    def _books(self, urls: Iterable[str], read: Optional[dict] = None) -> Iterable[AudioBook]:
+    def _books(self, urls: Iterable[str], read: Optional[dict] = None,
+               failed: Optional[_Failures] = None) -> Iterable[AudioBook]:
         """The books at *urls*. *read* holds each address already asked and what
-        it gave, also when that was no book."""
+        it gave, also when that was no book. A page that fails is recorded in
+        *failed*; without *failed*, it raises after the other books."""
         read = {} if read is None else read
+        own, failed = failed is None, failed or _Failures()
         seen = set()
         for url in urls:
             if url not in seen:
                 seen.add(url)
                 if url not in read:
-                    read[url] = self._book(url)
+                    read[url] = None
+                    try:
+                        read[url] = self._book(url)
+                        failed.ok()
+                    except ScrappingError as exc:
+                        failed.add(url, exc)
                 if read[url]:
                     yield read[url]
+        if own:
+            failed.raise_if_any()
 
     def _urls(self) -> Iterable[str]:
         """The address of every post of the site."""
@@ -111,8 +121,13 @@ class WordPressSource(AudioBookSource):
             read.add(url)
             asked = (url, params["s"] if params else None)
             if asked not in pages:
-                pages[asked] = self._page(url, {"search"}, params)
+                try:
+                    pages[asked] = self._page(url, {"search"}, params)
+                except ScrappingError as exc:
+                    pages[asked] = exc
             soup = pages[asked]
+            if isinstance(soup, ScrappingError):
+                raise soup
             if soup is None:
                 raise ScrappingError(f"no results page at {url}")
             links = [a.select_one("h2 a[href], h4 a[href]") for a in soup.find_all("article")]
@@ -136,7 +151,8 @@ class WordPressSource(AudioBookSource):
         sent = [" ".join(words), " ".join(longest[:2]), *longest[:2]]
         return [q for q in dict.fromkeys(sent) if q]
 
-    def _hits(self, query: str, listed, read: dict, pages: dict) -> Iterable[AudioBook]:
+    def _hits(self, query: str, listed, read: dict, pages: dict,
+              failed: _Failures) -> Iterable[AudioBook]:
         """The books of the posts for ``query`` whose title passes ``listed``."""
         for sent in self._queries(query):
             found = False
@@ -148,7 +164,7 @@ class WordPressSource(AudioBookSource):
                         found = True
                         yield url
 
-            yield from self._books(urls(), read)
+            yield from failed.part(f"search for {sent!r}", self._books(urls(), read, failed))
             if found:
                 return
 
@@ -167,18 +183,21 @@ class WordPressSource(AudioBookSource):
 
     def _search(self, query: str, listed, exact, near) -> Iterable[AudioBook]:
         """The books of the site's hits that pass *exact*, then every other book
-        that passes *near*."""
+        that passes *near*. A part that fails raises after the books of the
+        others."""
         if not _words(query):
             return
-        read, pages, yielded = {}, {}, set()
-        for book in self._hits(query, listed, read, pages):
+        read, pages, yielded, failed = {}, {}, set(), _Failures()
+        for book in self._hits(query, listed, read, pages, failed):
             if exact(book):
                 yielded.add(_book_key(book))
                 yield book
-        for book in self._books(self._near_urls(query, pages), read):
+        rest = self._books(self._near_urls(query, pages), read, failed)
+        for book in failed.part("catalogue", rest):
             if _book_key(book) not in yielded and near(book):
                 yielded.add(_book_key(book))
                 yield book
+        failed.raise_if_any()
 
     def search(self, query) -> Iterable[AudioBook]:
         yield from self._search(
