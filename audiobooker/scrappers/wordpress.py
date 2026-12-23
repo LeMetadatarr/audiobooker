@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook
 from audiobooker.exceptions import ParseErrorException, ScrappingError
-from audiobooker.scrappers import AudioBookSource, _Failures, _book_key, _matches, _words
+from audiobooker.scrappers import AudioBookSource, _check_end, _Failures, _book_key, _matches, _words
 from audiobooker.utils import fuzzy_match
 
 # the link to the older results: by rel, by the page number links, or by the
@@ -51,7 +51,7 @@ class WordPressSource(AudioBookSource):
         soup = BeautifulSoup(resp.text, "html.parser")
         if not (soup.body and kinds & set(soup.body.get("class", []))):
             raise ScrappingError(f"{url} did not give the expected page, maybe a bot challenge")
-        soup.is_cut = "</html>" not in resp.text.lower()
+        soup.text_read = resp.text
         return soup
 
     def _book(self, url: str) -> Optional[AudioBook]:
@@ -59,14 +59,19 @@ class WordPressSource(AudioBookSource):
         soup = self._page(url, _PAGE_KINDS)
         if soup is None:
             return None
+        book = self._read(url, soup)
+        if book is None:
+            _check_end(url, soup.text_read)
+        return book
+
+    def _read(self, url: str, soup: BeautifulSoup) -> Optional[AudioBook]:
+        """The book of the page *soup*, or ``None`` when it holds no audio."""
         kinds = soup.body["class"]
         if "single" not in kinds and "page" not in kinds:
             return None
         try:
             book = self.read_book(url, soup)
-        except ParseErrorException as exc:
-            if soup.is_cut:
-                raise ScrappingError(f"the page {url} is cut") from exc
+        except ParseErrorException:
             return None
         except Exception as exc:
             raise ScrappingError(f"could not read the book at {url}: {exc}") from exc
@@ -74,8 +79,6 @@ class WordPressSource(AudioBookSource):
             if "single" in kinds:
                 raise ScrappingError(f"{url} lacks the parts of a post")
             return None
-        if not book.streams and soup.is_cut:
-            raise ScrappingError(f"the page {url} is cut")
         return self._tag(book) if book.streams else None
 
     def _books(self, urls: Iterable[str], read: Optional[dict] = None,
@@ -99,9 +102,15 @@ class WordPressSource(AudioBookSource):
                 if read[url]:
                     yield read[url]
         if own:
-            if not seen:
-                raise ScrappingError(f"{self.base_url} listed no page to read")
             failed.raise_if_any()
+
+    def _popular(self, urls: Iterable[str]) -> Iterable[AudioBook]:
+        """The books at the front page links *urls*. No book at all is a failure."""
+        failed = _Failures()
+        yield from self._books(urls, failed=failed)
+        failed.raise_if_any()
+        if not failed.found:
+            raise ScrappingError(f"the front page of {self.base_url} lists no book")
 
     def _urls(self) -> Iterable[str]:
         """The address of every post of the site."""
@@ -122,6 +131,7 @@ class WordPressSource(AudioBookSource):
             href = str(a["href"])
             if self.base_url in href and "/feed" not in href:
                 yield href
+        _check_end(self.base_url, soup.text_read)
 
     def _posts(self, query: str, pages: dict):
         """``(url, title)`` of every post the site lists for ``query``. *pages*
@@ -146,6 +156,7 @@ class WordPressSource(AudioBookSource):
                 raise ScrappingError(f"no posts found in the results page {url}")
             for link in links:
                 yield link["href"], link.get_text(strip=True).replace("\xa0", " ")
+            _check_end(url, soup.text_read)
             following = soup.select_one(_NEXT_PAGE)
             url, params = following["href"] if following else None, None
 

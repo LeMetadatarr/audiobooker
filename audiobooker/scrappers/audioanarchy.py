@@ -5,7 +5,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource, _Failures
+from audiobooker.scrappers import AudioBookSource, _check_end, _Failures
 from audiobooker.utils import get_soup, fuzzy_match
 
 _BASE = "https://www.audioanarchy.org"
@@ -58,6 +58,7 @@ class AudioAnarchy(AudioBookSource):
         soup = BeautifulSoup(resp.text, "html.parser")
         if not soup.find("div", {"id": "frame"}):
             raise ScrappingError(f"{url} did not give the expected page, maybe a bot challenge")
+        soup.text_read = resp.text
         return soup
 
     def _section(self, section_url, tags, failed):
@@ -84,6 +85,7 @@ class AudioAnarchy(AudioBookSource):
                     image=_BASE + "/" + img["src"].lstrip("/") if img else "",
                     tags=tags,
                 ).parse_page(page)
+        _check_end(section_url, soup.text_read)
 
     def _catalogue(self, failed):
         for url, tags in ((_BASE, ["Anarchy"]), (_BASE + "/radio/", ["Anarchy", "Radio Drama"])):

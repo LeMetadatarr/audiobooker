@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 
 from audiobooker.base import AudioBook, AudioBookChapter, BookAuthor
 from audiobooker.exceptions import ScrappingError
-from audiobooker.scrappers import AudioBookSource, _check_sitemap, _Failures, _matches, _wanted, _words
+from audiobooker.scrappers import AudioBookSource, _check_end, _Failures, _matches, _wanted, _words
 from audiobooker.utils import normalize_name, fuzzy_match, _wratio
 
 _BASE = "https://www.loyalbooks.com"
@@ -152,7 +152,7 @@ class LoyalBooks(AudioBookSource):
             if url and "/book/" in url.group(1):
                 title = re.search(r"<image:title>(.*?)</image:title>", entry)
                 yield html.unescape(url.group(1)), html.unescape(title.group(1)) if title else ""
-        _check_sitemap(_SITEMAP, text)
+        _check_end(_SITEMAP, text)
 
     def _books(self, urls, failed=None):
         """The books of the feeds at *urls*, in their order. Up to
@@ -232,7 +232,7 @@ class LoyalBooks(AudioBookSource):
         failed.raise_if_any()
 
     def _linked(self, page):
-        """The book addresses that *page* links to."""
+        """The book addresses that *page* links to. A cut page raises after them."""
         resp = self._get(page)
         soup = BeautifulSoup(resp.text, "html.parser") if resp is not None else None
         links = [str(a["href"]) for a in soup.find_all("a", href=True) if "/book/" in str(a["href"])] if soup else []
@@ -240,9 +240,12 @@ class LoyalBooks(AudioBookSource):
             raise ScrappingError(f"no books found at {page}")
         for href in links:
             yield href if href.startswith("http") else _BASE + href
+        _check_end(page, resp.text)
 
     def iterate_popular(self):
-        yield from self._books(self._linked(_BASE))
+        failed = _Failures()
+        yield from self._books(failed.part(_BASE, self._linked(_BASE)), failed)
+        failed.raise_if_any()
 
     def iterate_all(self):
         failed = _Failures()

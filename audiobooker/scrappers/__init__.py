@@ -96,10 +96,10 @@ def _matches(query: str, text: str) -> bool:
     return bool(wanted) and all(has(n) for n in range(len(wanted)))
 
 
-def _check_sitemap(url: str, text: str):
-    """Raise when the sitemap *text* is cut."""
-    if not re.search(r"</(?:urlset|sitemapindex)>|<(?:urlset|sitemapindex)[^>]*/>", text):
-        raise ScrappingError(f"the sitemap {url} is cut")
+def _check_end(url: str, text: str):
+    """Raise when the page or the sitemap *text* is cut before its end."""
+    if not re.search(r"</(?:html|urlset|sitemapindex)>|<(?:urlset|sitemapindex)[^>]*/>", text, re.IGNORECASE):
+        raise ScrappingError(f"the answer from {url} is cut")
 
 
 class _GaveUp(ScrappingError):
@@ -243,7 +243,7 @@ class AudioBookSource:
             else:
                 yield loc
         failed.raise_if_any()
-        _check_sitemap(url, text)
+        _check_end(url, text)
 
     @property
     def source_name(self) -> str:

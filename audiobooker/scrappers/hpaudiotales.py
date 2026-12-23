@@ -52,7 +52,7 @@ class HPTalesAudioBooks(WordPressSource):
 
     def iterate_popular(self):
         skipped = ("/category/", "/tag/", "/page/", "/#", "/wp-")
-        yield from self._books(href for href in self._links() if not any(x in href for x in skipped))
+        yield from self._popular(href for href in self._links() if not any(x in href for x in skipped))
 
     def _urls(self):
         return self._sitemap_urls("https://hpaudiotales.com/wp-sitemap-posts-post-1.xml")

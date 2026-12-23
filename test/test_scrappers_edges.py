@@ -116,7 +116,7 @@ class TestStephenKing(unittest.TestCase):
     def test_a_post_without_streams_is_no_book(self):
         src = StephenKingAudioBooks()
         with patch.object(src, "_sitemap_urls", return_value=iter(["http://x"])), \
-             patch.object(src, "_page", return_value=_soup('<body class="single"></body>')), \
+             patch.object(src, "_get", return_value=MagicMock(text='<body class="single"></body></html>')), \
              patch.object(StephenKingAudioBook, "parse_page",
                           side_effect=ParseErrorException("no streams")):
             self.assertEqual(list(src.iterate_all()), [])
@@ -186,7 +186,7 @@ class TestLoyalBooks(unittest.TestCase):
         # 'Mystery' is a genre of the site
         page = MagicMock(text='<a href="/book/dracula"></a>'
                               '<a href="http://www.loyalbooks.com/book/dracula"></a>'
-                              '<a href="/other"></a>')
+                              '<a href="/other"></a></html>')
         with patch.object(AudioBookSource, "_get", return_value=page), \
              patch("audiobooker.scrappers.loyalbooks.from_rss",
                    return_value=iter([])) as from_rss_mock:

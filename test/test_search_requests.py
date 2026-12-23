@@ -446,7 +446,7 @@ def test_a_loyalbooks_feed_or_sitemap_that_fails_raises(answer):
 def test_loyalbooks_popular_reads_each_feed_once():
     url = f"{LOYAL}/book/dracula-by-bram-stoker"
     site = Loyal({"dracula-by-bram-stoker": "Dracula"})
-    site.pages[LOYAL] = 3 * '<a href="/book/dracula-by-bram-stoker">x</a>'
+    site.pages[LOYAL] = 3 * '<a href="/book/dracula-by-bram-stoker">x</a>' + "</html>"
     assert len(_run(LoyalBooks, site, "iterate_popular")) == 1
     assert site.asked == [LOYAL, f"{url}/feed"]
 
