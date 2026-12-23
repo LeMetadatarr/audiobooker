@@ -26,13 +26,17 @@ error, or an answer that is not the expected page, such as a bot challenge with
 status 200. It raises `audiobooker.exceptions.ScrappingError`. A page that does
 not exist (HTTP 404 or 410) and a page without audio are no book, not a failure.
 
+A listing goes on when a book page or a feed fails. It skips the page and logs a
+warning for it, and at the end a warning that counts and names the skipped pages.
+It raises `ScrappingError` for them only when no page gives a book.
+
 A listing that reads several parts goes on when one of them fails: the title,
-author and tag searches, each LibriVox query, each results page query, book page,
-feed, genre page, section and sitemap. It yields every book of the parts that
-work, and then raises one `ScrappingError` that names the failed parts. A caller
+author and tag searches, each LibriVox query, each results page query, genre
+page, section and sitemap. It yields every book of the parts that work, and then
+raises one `ScrappingError` that names the failed parts. A caller
 that takes only the first books sees no error. `list()` on the search raises, so
 read the iterator in a loop to keep the books that came first. After ten parts
-that fail one after the other, the listing stops with the same error. A part
+or pages that fail one after the other, the listing stops with the same error. A part
 that works starts the count again.
 
 `audiobooker.search` does not raise while one source works. It returns the books

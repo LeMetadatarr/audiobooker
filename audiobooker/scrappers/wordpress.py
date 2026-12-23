@@ -76,8 +76,8 @@ class WordPressSource(AudioBookSource):
     def _books(self, urls: Iterable[str], read: Optional[dict] = None,
                failed: Optional[_Failures] = None) -> Iterable[AudioBook]:
         """The books at *urls*. *read* holds each address already asked and what
-        it gave, also when that was no book. A page that fails is recorded in
-        *failed*; without *failed*, it raises after the other books."""
+        it gave, also when that was no book. A page that fails is skipped and
+        recorded in *failed*, see :class:`_Failures`."""
         read = {} if read is None else read
         own, failed = failed is None, failed or _Failures()
         seen = set()
@@ -88,9 +88,9 @@ class WordPressSource(AudioBookSource):
                     read[url] = None
                     try:
                         read[url] = self._book(url)
-                        failed.ok()
+                        failed.ok(read[url] is not None)
                     except ScrappingError as exc:
-                        failed.add(url, exc)
+                        failed.skip(url, exc)
                 if read[url]:
                     yield read[url]
         if own:

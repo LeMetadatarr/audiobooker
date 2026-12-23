@@ -42,6 +42,7 @@ class TestGetHtml(unittest.TestCase):
         from audiobooker.scrappers import AudioBookSource
         with patch.object(AudioBookSource.session, "get") as g:
             g.return_value = MagicMock(status_code=503, text="busy")
+            g.return_value.raise_for_status.side_effect = OSError("503 busy")
             with self.assertRaisesRegex(ScrappingError, "503"):
                 get_html("http://x")
 

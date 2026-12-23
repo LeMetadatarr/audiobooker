@@ -151,8 +151,8 @@ class LoyalBooks(AudioBookSource):
     def _books(self, urls, failed=None):
         """The books of the feeds at *urls*, in their order. Up to
         :data:`_PARALLEL` feeds are read at a time, ahead of the caller. A feed
-        that fails is recorded in *failed*; without *failed*, it raises after
-        the other books."""
+        that fails is skipped and recorded in *failed*, see
+        :class:`_Failures`."""
         own, failed = failed is None, failed or _Failures()
         pool = ThreadPoolExecutor(_PARALLEL)
         pending, seen = deque(), set()
@@ -161,9 +161,9 @@ class LoyalBooks(AudioBookSource):
             url, feed = pending.popleft()
             try:
                 books = feed.result()
-                failed.ok()
+                failed.ok(bool(books))
             except ScrappingError as exc:
-                failed.add(url, exc)
+                failed.skip(url, exc)
                 return
             for b in books:
                 yield self._tag(b)

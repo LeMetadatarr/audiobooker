@@ -1,5 +1,6 @@
 import abc
 import html
+import logging
 import re
 import unicodedata
 from typing import Iterable, Optional
@@ -10,6 +11,8 @@ from audiobooker.base import AudioBook
 from audiobooker.exceptions import ScrappingError
 from audiobooker.utils import fuzzy_match, random_user_agent
 
+
+LOG = logging.getLogger(__name__)
 
 # Module-level default session preserves the historical class-level
 # attribute behaviour: callers that touch ``AudioBookSource.session``
@@ -96,31 +99,42 @@ class _GaveUp(ScrappingError):
 
 
 class _Failures:
-    """The parts of a listing that failed. The other parts still give their
-    books, and :meth:`raise_if_any` then says what is missing."""
+    """What failed in a listing. The rest still gives its books. A part that
+    failed makes :meth:`raise_if_any` raise. One book page is skipped with a
+    warning, and raises only when no page gave a book."""
 
     #: parts that fail one after the other before the listing stops
     LIMIT = 10
 
     def __init__(self):
-        self.errors, self.row = [], 0
+        self.errors, self.skipped, self.row, self.found = [], [], 0, False
 
-    def ok(self):
+    def ok(self, found: bool = False):
         self.row = 0
+        self.found = self.found or found
+
+    def skip(self, url: str, exc: ScrappingError):
+        """Skip the book page at *url*."""
+        LOG.warning("book page skipped: %s: %s", url, exc)
+        self.skipped.append((url, exc))
+        self._count()
 
     def add(self, name: str, exc: ScrappingError):
         if all(exc is not old for _, old in self.errors):
             self.errors.append((name, exc))
+        self._count()
+
+    def _count(self):
         self.row += 1
         if self.row >= self.LIMIT:
             self.raise_if_any(_GaveUp)
 
     def part(self, name: str, books: Iterable) -> Iterable:
         """Yield *books*; record their failure instead of raising it."""
-        before = len(self.errors)
+        before = len(self.errors) + len(self.skipped)
         try:
             yield from books
-            if len(self.errors) == before:
+            if len(self.errors) + len(self.skipped) == before:
                 self.ok()
         except _GaveUp:
             raise
@@ -128,9 +142,15 @@ class _Failures:
             self.add(name, exc)
 
     def raise_if_any(self, error=ScrappingError):
-        if self.errors:
-            named = "; ".join(f"{name}: {exc}" for name, exc in self.errors[:3])
-            raise error(f"incomplete, {len(self.errors)} part(s) failed: {named}") from self.errors[0][1]
+        if error is ScrappingError and self.found and not self.errors:
+            if self.skipped:
+                LOG.warning("%d book page(s) skipped: %s", len(self.skipped),
+                            ", ".join(url for url, _ in self.skipped))
+            return
+        failed = self.errors + self.skipped
+        if failed:
+            named = "; ".join(f"{name}: {exc}" for name, exc in failed[:3])
+            raise error(f"incomplete, {len(failed)} part(s) failed: {named}") from failed[0][1]
 
 
 class AudioBookSource:

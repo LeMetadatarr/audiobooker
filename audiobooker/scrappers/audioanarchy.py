@@ -74,9 +74,9 @@ class AudioAnarchy(AudioBookSource):
             url = urljoin(base, a["href"].lstrip("/"))
             try:
                 page = self._page(url)
-                failed.ok()
+                failed.ok(page is not None)
             except ScrappingError as exc:
-                failed.add(url, exc)
+                failed.skip(url, exc)
                 continue
             if page:
                 yield AudioAnarchyAudioBook(
