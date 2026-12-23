@@ -24,13 +24,35 @@ All methods return lazy iterables of `AudioBook`.
 A request can fail by a timeout, a connection error, a cut answer, an HTTP
 error, or an answer that is not the expected page, such as a bot challenge with
 status 200. It raises `audiobooker.exceptions.ScrappingError`. A page that does
-not exist (HTTP 404 or 410) and a page without audio are no book, not a failure.
+not exist (HTTP 404 or 410) and a page without audio are no book, not a failure. A
+page, a feed or a sitemap that is cut before its end is a failure, and so are an
+empty sitemap and a front page that lists no book.
 
 A listing goes on when a book page or a feed fails. It skips the page and logs a
 warning for it, and at the end a warning that counts and names the skipped pages.
 It raises `ScrappingError` for them only when it gives no book: a search with no
 hit and a filtered listing without one raise, because a skipped page can be the
 hit.
+
+`skipped_pages()` gives the addresses of the pages that a listing skipped. Use it
+before you treat a missing book as removed:
+
+```python
+from audiobooker import skipped_pages
+from audiobooker.scrappers.darkerprojects import DarkerProjects
+
+with skipped_pages() as skipped:
+    books = list(DarkerProjects().iterate_popular())
+complete = not skipped
+```
+
+Read the whole listing of one source inside the block. When it ends without an
+error and the list is empty, no request of it failed. Two things stay outside
+this rule. `audiobooker.search` gives a limited number of books for each source
+and only logs a source that fails, so it never gives a complete list. The YouTube
+sources leave out a video without a title or duration. `asyncio.to_thread` keeps the
+block. A thread that you start yourself, also in a `ThreadPoolExecutor`, sees
+it only through `contextvars.copy_context().run`; without it the list stays empty.
 
 A listing that reads several parts goes on when one of them fails: the title,
 author and tag searches, each LibriVox query, each results page query, genre

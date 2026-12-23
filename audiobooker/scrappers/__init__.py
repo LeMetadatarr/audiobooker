@@ -96,6 +96,12 @@ def _matches(query: str, text: str) -> bool:
     return bool(wanted) and all(has(n) for n in range(len(wanted)))
 
 
+def _check_end(url: str, text: str):
+    """Raise when the page or the sitemap *text* is cut before its end."""
+    if not re.search(r"</(?:html|urlset|sitemapindex)>|<(?:urlset|sitemapindex)[^>]*/>", text, re.IGNORECASE):
+        raise ScrappingError(f"the answer from {url} is cut")
+
+
 class _GaveUp(ScrappingError):
     """Too many parts failed in a row to go on."""
 
@@ -104,14 +110,22 @@ _SKIPPED: contextvars.ContextVar = contextvars.ContextVar("audiobooker_skipped",
 
 
 @contextlib.contextmanager
-def _skipped_pages():
-    """The addresses of the book pages that a listing skips inside the block."""
+def skipped_pages():
+    """The addresses of the book pages that a listing skips inside the block.
+
+    Read the whole listing of one source inside the block. When it ends without
+    an error and the list is empty, no request of it failed. A thread sees the
+    block only with a copy of the context, as ``asyncio.to_thread`` makes it.
+    """
+    outer = _SKIPPED.get()
     pages: list = []
     token = _SKIPPED.set(pages)
     try:
         yield pages
     finally:
         _SKIPPED.reset(token)
+        if outer is not None:
+            outer.extend(pages)
 
 
 class _NoHit(ScrappingError):
@@ -210,21 +224,26 @@ class AudioBookSource:
             raise ScrappingError(f"no answer from {url}: {exc}") from exc
         return resp
 
-    def _sitemap_urls(self, url: str) -> Iterable[str]:
+    def _sitemap_urls(self, url: str, in_index: bool = False) -> Iterable[str]:
         """The page URLs of a sitemap or of a sitemap index. A sitemap of the
-        index that fails raises after the URLs of the others."""
+        index that fails raises after the URLs of the others, and a cut sitemap
+        after its own. Only a sitemap in an index can be empty."""
         resp = self._get(url)
         text = resp.text if resp is not None else ""
         if "<urlset" not in text and "<sitemapindex" not in text:
             raise ScrappingError(f"{url} did not give a sitemap")
+        locs = re.findall(r"<loc>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</loc>", text)
+        if not locs and not in_index:
+            raise ScrappingError(f"the sitemap {url} is empty")
         failed = _Failures()
-        for loc in re.findall(r"<loc>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</loc>", text):
+        for loc in locs:
             loc = html.unescape(loc)
             if "<sitemapindex" in text:
-                yield from failed.part(loc, self._sitemap_urls(loc))
+                yield from failed.part(loc, self._sitemap_urls(loc, in_index=True))
             else:
                 yield loc
         failed.raise_if_any()
+        _check_end(url, text)
 
     @property
     def source_name(self) -> str:

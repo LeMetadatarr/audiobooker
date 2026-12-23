@@ -1,5 +1,6 @@
 """A search that reads several parts yields what the good parts give, then raises
 one :class:`ScrappingError` that names the failed ones. No network."""
+import asyncio
 import json
 import socket
 import threading
@@ -8,6 +9,7 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
+import audiobooker
 from audiobooker.search import search_by_title
 from audiobooker.base import AudioBook, BookAuthor
 from audiobooker.exceptions import ScrappingError
@@ -16,10 +18,13 @@ from audiobooker.index import BookIndex
 from audiobooker.index import main as index_main
 from audiobooker.scrappers import AudioBookSource, librivox, youtube
 from audiobooker.scrappers.audioanarchy import AudioAnarchy
+from audiobooker.scrappers.darkerprojects import DarkerProjects
 from audiobooker.scrappers.goldenaudiobooks import GoldenAudioBooks
+from audiobooker.scrappers.hpaudiotales import HPTalesAudioBooks
 from audiobooker.scrappers.librivox import Librivox
 from audiobooker.scrappers.loyalbooks import LoyalBooks, from_rss
-from test_search_requests import (AA, GOLDEN, LOYAL, SITEMAPS, Loyal, Site, _anarchy, _book, _listing, _urlset)
+from test_search_requests import (AA, DARKER, GOLDEN, HP, LOYAL, SITEMAPS, Loyal, Site,
+                                  _anarchy, _book, _listing, _urlset)
 
 
 def _drain(books):
@@ -414,3 +419,184 @@ def test_index_update_with_a_skipped_page_saves_all_and_exits_1(entry, tmp_path,
     assert code == 1 and "1 page(s) skipped" in out
     with BookIndex(db) as index:
         assert sorted(b.title for b in index.iterate_all()) == ["King a", "King c", "Other"]
+
+
+def _listing_of(site):
+    return [book.title for book in GoldenAudioBooks(session=site).iterate_all()]
+
+
+def test_skipped_pages_names_the_pages_that_a_listing_left_out():
+    urls, site = _golden(b=503)
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == [urls[1]]
+
+
+@pytest.mark.parametrize("answer", [404, None])
+def test_skipped_pages_is_empty_for_a_complete_listing(answer):
+    _, site = _golden(**({"b": answer} if answer else {}))
+    with audiobooker.skipped_pages() as skipped:
+        _listing_of(site)
+    assert skipped == []
+
+
+def test_skipped_pages_holds_for_a_listing_read_in_a_worker_thread():
+    urls, site = _golden(b=503)
+
+    async def sync():
+        with audiobooker.skipped_pages() as skipped:
+            await asyncio.to_thread(_listing_of, site)
+        return skipped
+
+    assert asyncio.run(sync()) == [urls[1]]
+
+
+def test_two_listings_at_the_same_time_do_not_mix_their_skipped_pages():
+    urls, broken = _golden(b=503)
+    _, whole = _golden()
+
+    async def sync(site):
+        with audiobooker.skipped_pages() as skipped:
+            await asyncio.to_thread(_listing_of, site)
+        return skipped
+
+    async def both():
+        return await asyncio.gather(sync(broken), sync(whole))
+
+    assert asyncio.run(both()) == [[urls[1]], []]
+
+
+def test_skipped_pages_around_an_index_build_sees_the_pages_too(tmp_path):
+    urls, site = _golden(b=503)
+    with BookIndex(tmp_path / "index.db") as index, audiobooker.skipped_pages() as skipped:
+        index.build(sources=[GoldenAudioBooks(session=site)], progress=False)
+    assert skipped == [urls[1]]
+
+
+def test_skipped_pages_sees_the_pages_of_a_search_over_the_sources():
+    urls, site = _golden(b=503)
+    with audiobooker.skipped_pages() as skipped:
+        books = list(search_by_title("king", sources=[GoldenAudioBooks(session=site)]))
+    assert len(books) == 2 and skipped == [urls[1]]
+
+
+@pytest.mark.parametrize("sitemap, titles", [
+    ("<urlset></urlset>", []),
+    (_urlset([f"{GOLDEN}/a/", f"{GOLDEN}/b/"])[:-len("</url></urlset>")], ["King a", "King b"]),
+])
+def test_a_listing_raises_after_an_empty_or_a_cut_sitemap(sitemap, titles):
+    _, site = _golden()
+    site.pages[SITEMAPS["golden"]] = sitemap
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_all())
+    assert [b.title for b in got] == titles
+    assert "sitemap" in str(error)
+
+
+def test_an_empty_sitemap_in_an_index_is_no_failure():
+    urls, site = _golden()
+    site.pages[SITEMAPS["golden"]] = (
+        f"<sitemapindex><loc>{GOLDEN}/none.xml</loc><loc>{GOLDEN}/post.xml</loc></sitemapindex>")
+    site.pages[f"{GOLDEN}/none.xml"] = "<urlset></urlset>"
+    site.pages[f"{GOLDEN}/post.xml"] = _urlset(urls)
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_all())
+    assert len(got) == 3 and error is None
+
+
+@pytest.mark.parametrize("cls, home", [(GoldenAudioBooks, GOLDEN), (DarkerProjects, DARKER), (HPTalesAudioBooks, HP)])
+def test_a_front_page_without_a_book_raises(cls, home):
+    site = Site({home: f'<html><body class="home"><a href="{home}/contact/">Contact</a></body></html>',
+                 f"{home}/contact/": '<html><body class="page"><h1>Contact</h1></body></html>'})
+    got, error = _drain(cls(session=site).iterate_popular())
+    assert got == [] and error is not None
+
+
+def test_a_post_cut_before_its_audio_is_a_skipped_page():
+    urls, site = _golden()
+    site.pages[urls[1]] = _book(urls[1], "King b").split("<audio>")[0]
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == [urls[1]]
+
+
+def test_a_whole_post_without_audio_is_no_book():
+    urls, site = _golden()
+    head, tail = _book(urls[1], "King b").split("<audio>")
+    site.pages[urls[1]] = head + tail.split("</audio>")[1].split('<div class="audioigniter')[0] + "</body></html>"
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == []
+
+
+LOYAL_FEED = "<rss><channel><title>Emma by Jane Austen</title>"
+
+
+@pytest.mark.parametrize("feed, missing", [(LOYAL_FEED, 1), (LOYAL_FEED + "</channel></rss>", 0)])
+def test_a_feed_cut_before_its_first_entry_is_a_skipped_page(feed, missing):
+    urls = [f"{LOYAL}/book/emma-{n}" for n in range(2)]
+    site = Loyal()
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)
+    site.pages[f"{urls[0]}/feed"] = feed
+    with audiobooker.skipped_pages() as skipped:
+        assert len(list(LoyalBooks(session=site).iterate_all())) == 1
+    assert skipped == [urls[0]][:missing]
+
+
+@pytest.mark.parametrize("method, args", [("iterate_all", []), ("search", ["emma"])])
+def test_a_cut_sitemap_of_loyalbooks_raises_after_its_books(method, args):
+    urls = [f"{LOYAL}/book/emma-{n}" for n in range(2)]
+    site = Loyal()
+    site.pages[f"{LOYAL}/sitemap.xml"] = _urlset(urls)[:-len("</urlset>")]
+    got, error = _drain(getattr(LoyalBooks(session=site), method)(*args))
+    assert len(got) == 2 and "sitemap" in str(error)
+
+
+def _cut(page, link):
+    """*page* up to the end of its first *link*."""
+    head, tail = page.split(link, 1)
+    return head + link + tail.split("</a>")[0] + "</a>"
+
+
+def test_a_cut_front_page_raises_after_its_books():
+    urls, site = _golden()
+    page = '<html><body class="home">' + "".join(f'<a href="{u}">King</a>' for u in urls) + "</body></html>"
+    site.pages[GOLDEN] = _cut(page, urls[0])
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_popular())
+    assert [b.title for b in got] == ["King a"] and "cut" in str(error)
+    site.pages[GOLDEN] = page
+    got, error = _drain(GoldenAudioBooks(session=site).iterate_popular())
+    assert len(got) == 3 and error is None
+
+
+def test_a_cut_front_page_of_loyalbooks_raises_after_its_books():
+    page = "<html><body>" + "".join(f'<a href="/book/emma-{n}">Emma</a>' for n in range(2)) + "</body></html>"
+    site = Loyal()
+    site.pages[LOYAL] = _cut(page, "/book/emma-0")
+    got, error = _drain(LoyalBooks(session=site).iterate_popular())
+    assert len(got) == 1 and "cut" in str(error)
+    site.pages[LOYAL] = page
+    got, error = _drain(LoyalBooks(session=site).iterate_popular())
+    assert len(got) == 2 and error is None
+
+
+def test_a_cut_results_page_raises_after_its_books():
+    urls, site = _golden()
+    page = f"{GOLDEN}/?s=king"
+    site.pages[page] = _cut(site.pages[page], urls[0])
+    got, error = _drain(GoldenAudioBooks(session=site).search("king"))
+    assert "King a" in [b.title for b in got] and "cut" in str(error)
+
+
+def test_a_cut_page_of_the_kind_page_is_a_skipped_page():
+    urls, site = _golden()
+    site.pages[urls[1]] = '<html><body class="page"><h1>King b</h1>'
+    with audiobooker.skipped_pages() as skipped:
+        assert len(_listing_of(site)) == 2
+    assert skipped == [urls[1]]
+
+
+def test_a_cut_section_of_audio_anarchy_raises_after_its_books():
+    urls, site = _anarchy()
+    first = urls[0].removeprefix(AA + "/")
+    site.pages[AA] = _cut(site.pages[AA], first)
+    got, error = _drain(AudioAnarchy(session=site).iterate_all())
+    assert len(got) == 2 and "cut" in str(error)  # the first of the cut section and the radio play

@@ -1,4 +1,5 @@
 """Unified parallel search across all audiobooker sources."""
+import contextvars
 import logging
 import queue
 import threading
@@ -78,8 +79,8 @@ def _parallel_search(method: str, query: Optional[str],
         stop = threading.Event()
         stop_events.append(stop)
         threading.Thread(
-            target=_worker,
-            args=(source, method, query, result_queue, max_per_source, stop, index, names[index]),
+            target=contextvars.copy_context().run,
+            args=(_worker, source, method, query, result_queue, max_per_source, stop, index, names[index]),
             daemon=True,
         ).start()
 

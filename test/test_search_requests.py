@@ -64,7 +64,7 @@ def _posts(name):
 
 def _listing(posts):
     articles = "".join(f'<article><h2><a href="{u}">{t}</a></h2></article>' for u, t in posts.items())
-    return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body>'
+    return f'<body class="search {"search-results" if posts else "search-no-results"}">{articles}</body></html>'
 
 
 def _urlset(urls):
@@ -212,7 +212,7 @@ def test_no_result_reads_the_search_and_then_each_listed_address_once(name):
 def test_the_site_is_asked_shorter_queries_without_a_leading_article():
     sent = ["zzzzzz of qqqq", "zzzzzz qqqq", "zzzzzz", "qqqq"]
     site = Site({f"{GOLDEN}/?s={q}": _fixture("golden_none") for q in sent})
-    site.pages[SITEMAPS["golden"]] = _urlset([])
+    site.pages[SITEMAPS["golden"]] = _urlset([GOLDEN])
     assert _run(GoldenAudioBooks, site, "search", "a zzzzzz of: qqqq") == []
     assert site.asked == [f"{GOLDEN}/?s={q}" for q in sent] + [SITEMAPS["golden"]]
 
@@ -362,7 +362,7 @@ def _anarchy(**pages):
     """The two sections of AudioAnarchy, with the recorded home page and book page."""
     urls = [f"{AA}/{a['href']}" for a in
             (d.find("a") for d in BeautifulSoup(_fixture("aa"), "html.parser").find_all("div", {"id": "album"}))]
-    radio = f'<div id="frame"><div id="album"><a href="one.html"></a></div></div>'
+    radio = f'<div id="frame"><div id="album"><a href="one.html"></a></div></div></html>'
     site = {AA: _fixture("aa"), f"{AA}/radio/": radio}
     site.update({u: _fixture("aa_book") for u in urls + [f"{AA}/radio/one.html"]})
     site.update(pages)
@@ -446,7 +446,7 @@ def test_a_loyalbooks_feed_or_sitemap_that_fails_raises(answer):
 def test_loyalbooks_popular_reads_each_feed_once():
     url = f"{LOYAL}/book/dracula-by-bram-stoker"
     site = Loyal({"dracula-by-bram-stoker": "Dracula"})
-    site.pages[LOYAL] = 3 * '<a href="/book/dracula-by-bram-stoker">x</a>'
+    site.pages[LOYAL] = 3 * '<a href="/book/dracula-by-bram-stoker">x</a>' + "</html>"
     assert len(_run(LoyalBooks, site, "iterate_popular")) == 1
     assert site.asked == [LOYAL, f"{url}/feed"]
 
